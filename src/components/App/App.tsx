@@ -4,13 +4,12 @@ import { SceneApp, useSceneApp } from '@grafana/scenes';
 import { AppRootProps } from '@grafana/data';
 import { PluginPropsContext } from '../../utils/utils.plugin';
 import { prefixRoute } from '../../utils/utils.routing';
-import { OLD_ROUTES, ROUTES } from '../../constants';
+import { MOVED_TO_USAGE, OLD_ROUTES, ROUTES, USAGE_URL } from '../../constants';
 import { chatPage } from '../../pages/Chat/chatPage';
-import { usagePage } from '../../pages/Usage/usagePage';
 
 function getSceneApp() {
   return new SceneApp({
-    pages: [chatPage, usagePage],
+    pages: [chatPage],
     urlSyncOptions: {
       updateUrlOnInit: true,
       createBrowserHistorySteps: true,
@@ -24,12 +23,18 @@ function AppWithScenes() {
   return <scene.Component model={scene} />;
 }
 
-/** Old links (Home, Cardinality) and the bare app path go to the pages that replaced them. */
+/**
+ * Old links go to the pages that replaced them: Home to Chat, and Usage (and the older
+ * Cardinality) to the Usage app, which has its own plugin since PLT-343. The bare app path opens Chat.
+ */
 export function AppRoutes() {
   return (
     <Routes>
       {Object.entries(OLD_ROUTES).map(([from, to]) => (
         <Route key={from} path={`${from}/*`} element={<Navigate to={prefixRoute(to)} replace />} />
+      ))}
+      {MOVED_TO_USAGE.map((from) => (
+        <Route key={from} path={`${from}/*`} element={<Navigate to={USAGE_URL} replace />} />
       ))}
       <Route index element={<Navigate to={prefixRoute(ROUTES.Chat)} replace />} />
       <Route path="*" element={<AppWithScenes />} />

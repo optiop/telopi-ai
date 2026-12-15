@@ -9,7 +9,6 @@ jest.mock('@grafana/scenes', () => ({
   useSceneApp: () => ({ Component: () => <div>scenes</div> }),
 }));
 jest.mock('../../pages/Chat/chatPage', () => ({ chatPage: {} }));
-jest.mock('../../pages/Usage/usagePage', () => ({ usagePage: {} }));
 
 function Where() {
   return <div data-testid="where">{useLocation().pathname}</div>;
@@ -20,6 +19,7 @@ function at(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/a/optiop-telopi-app/*" element={<AppRoutes />} />
+        <Route path="*" element={null} />
       </Routes>
       <Where />
     </MemoryRouter>
@@ -30,9 +30,10 @@ function at(path: string) {
 describe('AppRoutes', () => {
   it.each([
     ['/a/optiop-telopi-app/home', '/a/optiop-telopi-app/chat'],
-    ['/a/optiop-telopi-app/cardinality', '/a/optiop-telopi-app/usage'],
+    ['/a/optiop-telopi-app/cardinality', '/a/optiop-telopiusage-app/usage'],
     ['/a/optiop-telopi-app', '/a/optiop-telopi-app/chat'],
-    ['/a/optiop-telopi-app/usage', '/a/optiop-telopi-app/usage'],
+    ['/a/optiop-telopi-app/usage', '/a/optiop-telopiusage-app/usage'],
+    ['/a/optiop-telopi-app/chat', '/a/optiop-telopi-app/chat'],
   ])('sends %s to %s', (from, to) => {
     expect(at(from)).toBe(to);
   });

@@ -125,7 +125,7 @@ describe('ChatView', () => {
     render(<ChatView />);
     await submit('What costs me the most?');
     const usage = screen.getByRole('link', { name: /Usage.*Which data costs you the most/ });
-    expect(usage).toHaveAttribute('href', '/a/optiop-telopi-app/usage');
+    expect(usage).toHaveAttribute('href', '/a/optiop-telopiusage-app/usage');
     const billing = screen.getByRole('link', { name: /Billing/ });
     expect(billing).toHaveAttribute('target', '_blank');
     expect(billing).toHaveTextContent('Opens the Telopi panel in a new tab.');

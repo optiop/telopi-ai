@@ -1,4 +1,4 @@
-module github.com/optiop/telopi-app
+module github.com/optiop/telopi-ai
 
 go 1.27.3
 

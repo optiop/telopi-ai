@@ -1,11 +1,11 @@
-# Telopi app for Grafana
+# Telopi AI for Grafana
 
 Telopi's app for each customer's Grafana: the daily work happens in Grafana, and
 billing, plan, keys, members and connecting sources stay in the Telopi panel
 (`telopi.com/app`, `stage.telopi.com/app` on stage).
 
 It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
-`optiop-telopi-app`, shown in Grafana's menu as **Telopi AI**, with two pages:
+`optiop-telopi-app`, shown in Grafana's menu as **Telopi AI**. Its page is:
 
 - **Chat**, the default page (`/a/optiop-telopi-app/chat`; the old `/home`
   redirects there): only a chat box that looks like Claude's. Empty, it greets
@@ -19,14 +19,11 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
   the same file. Either way it only offers the destinations listed there. The API
   answers each question on its own: the thread lives only in the page's state,
   and nothing claims the assistant remembers earlier messages. "New chat" clears it.
-- **Usage** (`/a/optiop-telopi-app/usage`; the old `/cardinality` redirects
-  there, and the API's `{kind: "app", page: "cardinality"}` opens it): which data
-  costs the most, from Mimir's cardinality API read through the Grafana's Mimir
-  data source (`/api/datasources/proxy/uid/<uid>/api/v1/cardinality/...`). The
-  data source sends the tenant's `X-Scope-OrgID`, so a Grafana sees only its own
-  tenant. Mimir must have `cardinality_analysis_enabled` for the tenant. On the
-  page, series are "data streams", metric names "measurements" and labels "tags";
-  dropping data is set in the Telopi panel's Data rules.
+**Usage** has its own plugin since PLT-343: `optiop-telopiusage-app` in
+[optiop/telopi-usage](https://github.com/optiop/telopi-usage). This app sends its
+old `/usage` and `/cardinality` paths there, and the API's
+`{kind: "app", page: "cardinality"}` answer card links there
+(`USAGE_URL` in `src/constants.ts`).
 
 Everything the app shows is written in plain, everyday words for managers (the
 hard rule in `CLAUDE.md`, PLT-331).

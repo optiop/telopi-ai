@@ -7,8 +7,13 @@
   "backend": true,
   "executable": "gpx_telopi_app",
   "info": {
-    "keywords": ["app", "telopi", "ai", "chat", "usage", "costs"],
-    "description": "Telopi AI in your Grafana: ask questions in plain words, and see which data costs you the most",
+    "keywords": [
+      "app",
+      "telopi",
+      "ai",
+      "chat"
+    ],
+    "description": "Telopi AI in your Grafana: ask questions in plain words and see where to go",
     "author": {
       "name": "Optiop"
     },
@@ -27,12 +32,6 @@
       "path": "/a/%PLUGIN_ID%/chat",
       "addToNav": true,
       "defaultNav": true
-    },
-    {
-      "type": "page",
-      "name": "Usage",
-      "path": "/a/%PLUGIN_ID%/usage",
-      "addToNav": true
     }
   ],
   "dependencies": {

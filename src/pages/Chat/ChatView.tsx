@@ -6,7 +6,7 @@ import { Button, Icon, TextArea, useStyles2 } from '@grafana/ui';
 import { Destination, EXAMPLES, MAX_QUESTION, OFF_TOPIC_PLAIN, Reply, Suggestion, ask, searchTerms } from './assistant';
 import { findDataSource } from '../../dataSources';
 import { exploreUrl } from '../../explore';
-import { PLUGIN_BASE_URL, ROUTES, RUM_APP_ID } from '../../constants';
+import { RUM_APP_ID, USAGE_URL } from '../../constants';
 import { telopiPanelUrl } from '../../telopiPanel';
 
 interface DashboardHit {
@@ -51,9 +51,9 @@ function hrefFor(to: Destination): { href: string; external: boolean } | undefin
       }
       return { href: internal(to.path), external: false };
     case 'app':
-      // The API still calls the Usage page "cardinality".
+      // The API still calls the Usage page "cardinality"; it is its own app since PLT-343.
       if (to.page === 'cardinality') {
-        return { href: internal(`${PLUGIN_BASE_URL}/${ROUTES.Usage}`), external: false };
+        return { href: internal(USAGE_URL), external: false };
       }
       return rumInstalled() ? { href: internal(`/a/${RUM_APP_ID}/home`), external: false } : undefined;
     case 'dashboards': {
