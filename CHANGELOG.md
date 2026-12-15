@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+Usage is its own plugin; this one is only Telopi AI (PLT-343).
+
+- The repository is renamed from `telopi-app` to `telopi-ai` (Go module
+  `github.com/optiop/telopi-ai`). The plugin ID stays `optiop-telopi-app`, so
+  chat links, the backend route and the tenant installs keep working.
+- The Usage page moved to `optiop-telopiusage-app` (optiop/telopi-usage).
+  `/a/optiop-telopi-app/usage` and `/cardinality` now redirect there, and the
+  chat's "Usage" answer card links there. Install both plugins to keep Usage.
+
 ## 0.3.0 (2026-12-11)
 
 Telopi AI: a Claude-like chat and a plain-words Usage page (PLT-331).

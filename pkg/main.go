@@ -8,7 +8,7 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/app"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 
-	"github.com/optiop/telopi-app/pkg/plugin"
+	"github.com/optiop/telopi-ai/pkg/plugin"
 )
 
 func main() {
