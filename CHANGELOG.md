@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+- The app has its own logo, a chat bubble with a spark, in place of the one it
+  shared with Telopi's other apps (PLT-345).
+
 ## 0.4.0 (unreleased)
 
 Usage is its own plugin; this one is only Telopi AI (PLT-343).
