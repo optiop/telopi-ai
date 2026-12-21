@@ -12,7 +12,7 @@ const (
 	// AnonymousPerMinute is for everyone without a login together: on Telopi's demo they
 	// are many people. The API holds a customer's anonymous callers to one user's limit.
 	AnonymousPerMinute = 10
-	limiterWindow    = time.Minute
+	limiterWindow      = time.Minute
 	// limiterPruneAt bounds the map: past this many users, idle ones are dropped.
 	limiterPruneAt = 10000
 )
@@ -20,11 +20,11 @@ const (
 // Limiter is an in-process sliding-window limit per Grafana user login. Every
 // request without a login (anonymous access) shares one bucket, keyed "".
 type Limiter struct {
-	Max    int
+	Max int
 	// AnonymousMax is Max for the bucket "".
 	AnonymousMax int
-	Window time.Duration
-	Now    func() time.Time
+	Window       time.Duration
+	Now          func() time.Time
 
 	mu    sync.Mutex
 	users map[string][]time.Time

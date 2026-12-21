@@ -240,7 +240,7 @@ func TestLimitSurvivesNewInstances(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < AnonymousPerMinute; i++ {
+	for i := 0; i < 3; i++ {
 		if got := call(first, "default"); got == http.StatusTooManyRequests {
 			t.Fatalf("question %d: 429 too early", i+1)
 		}

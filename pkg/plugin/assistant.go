@@ -27,7 +27,7 @@ const (
 	// Kubernetes rotates it, so it is read on every call.
 	DefaultTokenPath = "/var/run/secrets/telopi-assistant/token"
 
-	maxQuestion    = 300 // runes sent to the API
+	maxQuestion    = 300  // runes sent to the API
 	maxText        = 1500 // runes of the model's answer shown (the API's MaxText)
 	maxSuggestions = 4
 	maxTitle       = 80
