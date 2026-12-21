@@ -3,7 +3,7 @@
 ## 0.5.0 (2026-12-21)
 
 Telopi AI writes real answers (PLT-346,
-[#PRNUM](https://github.com/optiop/telopi-ai/pull/PRNUM)).
+[#15](https://github.com/optiop/telopi-ai/pull/15)).
 
 - It waits up to 50 seconds for an answer, because Telopi's API now reads this
   Grafana's live data before it answers, and shows up to 1,500 characters
