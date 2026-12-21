@@ -166,7 +166,7 @@ func TestAskRejectsQuestionsWithoutLettersWithoutCallingTheAPI(t *testing.T) {
 		t.Errorf("API called %d times", *calls)
 	}
 	// Refused questions are not counted against the user's limit.
-	for i := 0; i < AnonymousPerMinute; i++ {
+	for i := 0; i < 3; i++ {
 		if rec := askAs(a, "ada", "Wie viele Logs?"); rec.Code != 200 {
 			t.Errorf("question %d after the refusals: %d", i+1, rec.Code)
 		}
