@@ -52,13 +52,13 @@ func TestLimiterThreePerMinutePerUser(t *testing.T) {
 func TestLimiterAnonymousShareOneBucket(t *testing.T) {
 	c := newClock()
 	l := testLimiter(c)
-	for i := 0; i < 3; i++ {
+	for i := 0; i < AnonymousPerMinute; i++ {
 		if ok, _ := l.Allow(""); !ok {
 			t.Fatalf("anonymous question %d refused", i+1)
 		}
 	}
 	if ok, _ := l.Allow(""); ok {
-		t.Error("a fourth anonymous question allowed")
+		t.Error("an anonymous question past the limit allowed")
 	}
 	if ok, _ := l.Allow("ada"); !ok {
 		t.Error("a signed-in user was limited by the anonymous bucket")
@@ -140,14 +140,14 @@ func TestAskOverTheLimitIs429WithoutCallingTheAPI(t *testing.T) {
 func TestAskAnonymousShareOneLimit(t *testing.T) {
 	srv, calls := countingAPI(t)
 	a := &Asker{URL: srv.URL, TokenPath: tokenFile(t, "tok")}
-	for i := 0; i < 3; i++ {
+	for i := 0; i < AnonymousPerMinute; i++ {
 		askAs(a, "", "show me logs")
 	}
 	if rec := askAs(a, "", "show me logs"); rec.Code != http.StatusTooManyRequests {
-		t.Errorf("fourth anonymous question: %d", rec.Code)
+		t.Errorf("anonymous question past the limit: %d", rec.Code)
 	}
-	if *calls != 3 {
-		t.Errorf("API called %d times, want 3", *calls)
+	if *calls != AnonymousPerMinute {
+		t.Errorf("API called %d times, want %d", *calls, AnonymousPerMinute)
 	}
 }
 

@@ -35,19 +35,20 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
 
 - body `{"question": "..."}`; it sends at most 300 characters and the user's
   login to `http://api.telopi.svc.cluster.local:8093/assistant/ask`
-  (`TELOPI_ASSISTANT_URL` overrides it), 10 s timeout;
+  (`TELOPI_ASSISTANT_URL` overrides it), 50 s timeout, because the API looks things up in this
+  Grafana before it answers;
 - it authenticates with the Grafana pod's projected ServiceAccount token
   (audience `telopi-assistant`) read from `/var/run/secrets/telopi-assistant/token`
   on every call. The tenant chart mounts it when `grafana.assistant.enabled` is
   true (optiop/gaas); without the file the route answers 503 at once;
-- it returns `{"text", "suggestions"}` with plain text (at most 600 characters)
+- it returns `{"text", "suggestions"}` with plain text (at most 1,500 characters, line breaks kept)
   and at most four suggestions whose destination is one of the kinds in
   `assistant.ts` (routes only `/dashboard/new` and `/alerting/list`); it passes
   403 (`ai-not-enabled`), 429 (with `Retry-After`) and 503 through, and answers
   502 for anything else. The page falls back to keywords on all of them.
 - it protects the box before the API is called: a question with no letters is
-  `400 no-letters`, and each Grafana user (by login; every anonymous visitor
-  shares one bucket) may ask 3 questions a minute (`pkg/plugin/limiter.go`,
+  `400 no-letters`, and each Grafana user (by login) may ask 3 questions a minute,
+  all anonymous visitors together 10 (`pkg/plugin/limiter.go`,
   in process). Over that it answers `429 {"reason":"rate-limited","retryAfter":N}`
   with `Retry-After: N` at once. It forwards only `{question, user}` and never
   the API's error bodies: a 403 reason other than `ai-not-enabled` becomes
@@ -63,6 +64,10 @@ seconds." with the keyword answers. The model's text is shown as plain text only
 its fixed text (`OFF_TOPIC_TEXT` in `assistant.ts`, which must match
 optiop/gaas), the chat shows a plain-words version (`OFF_TOPIC_PLAIN`) alone,
 without suggestions or dashboards.
+
+Answers come from this Grafana's live data: the API reads it, read only, through
+Grafana's MCP server and the model writes the answer (optiop/gaas, ADR-0088,
+PLT-346).
 
 Telopi's API decides whether a tenant may use AI (play always; a customer only
 after its organization opted in), refuses questions unrelated to Telopi, Grafana

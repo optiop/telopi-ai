@@ -47,5 +47,7 @@ func NewApp(_ context.Context, _ backend.AppInstanceSettings) (instancemgmt.Inst
 // Dispose is called when Grafana replaces the instance; there is nothing to release.
 func (a *App) Dispose() {}
 
-// AskTimeout bounds a whole call to Telopi's API, model included.
-const AskTimeout = 10 * time.Second
+// AskTimeout bounds a whole call to Telopi's API: the model looks things up in this
+// Grafana before it answers, for at most 45 s (optiop/gaas, answerWithin). Under the
+// 60 s after which CloudFront gives up.
+const AskTimeout = 50 * time.Second

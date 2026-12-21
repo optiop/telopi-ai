@@ -220,6 +220,9 @@ export interface Reply {
 
 export const ASK_URL = '/api/plugins/optiop-telopi-app/resources/ask';
 
+/** The most characters of an answer shown; Telopi's API cuts there too. */
+const MAX_TEXT = 1500;
+
 /** The most characters a question may have; the input stops there and the backend cuts there. */
 export const MAX_QUESTION = 300;
 
@@ -275,7 +278,7 @@ export async function ask(question: string): Promise<Reply> {
       return fallback();
     }
     const body = res.data as { text?: unknown; suggestions?: unknown };
-    const text = isString(body.text) ? body.text.trim().slice(0, 400) : '';
+    const text = isString(body.text) ? body.text.trim().slice(0, MAX_TEXT) : '';
     if (OFF_TOPIC_TEXTS.includes(text)) {
       return { text, suggestions: [], offTopic: true };
     }

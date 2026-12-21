@@ -90,6 +90,14 @@ describe('ask', () => {
     expect(await ask('banana bread recipe')).toEqual({ text: OFF_TOPIC_TEXTS[1], suggestions: [], offTopic: true });
   });
 
+  it('keeps a long answer with its line breaks, up to 1,500 characters', async () => {
+    const list = 'These send the most:\n- http_requests_total: 1,200\n- up: 40';
+    fetch.mockReturnValue(reply(200, { text: list, suggestions: [] }));
+    expect((await ask('what costs the most?')).text).toBe(list);
+    fetch.mockReturnValue(reply(200, { text: 'x'.repeat(2000), suggestions: [] }));
+    expect((await ask('what costs the most?')).text).toHaveLength(1500);
+  });
+
   it('does not call the backend for a question without letters', async () => {
     expect(await ask('1234 ?!')).toEqual({ suggestions: [] });
     expect(fetch).not.toHaveBeenCalled();
