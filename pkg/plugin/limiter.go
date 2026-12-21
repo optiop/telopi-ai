@@ -9,6 +9,9 @@ const (
 	// PerUserPerMinute is how many questions one Grafana user may ask in a minute,
 	// before Telopi's API is called. The API has its own, stricter-by-tenant limits.
 	PerUserPerMinute = 3
+	// AnonymousPerMinute is for everyone without a login together: on Telopi's demo they
+	// are many people. The API holds a customer's anonymous callers to one user's limit.
+	AnonymousPerMinute = 10
 	limiterWindow    = time.Minute
 	// limiterPruneAt bounds the map: past this many users, idle ones are dropped.
 	limiterPruneAt = 10000
@@ -18,6 +21,8 @@ const (
 // request without a login (anonymous access) shares one bucket, keyed "".
 type Limiter struct {
 	Max    int
+	// AnonymousMax is Max for the bucket "".
+	AnonymousMax int
 	Window time.Duration
 	Now    func() time.Time
 
@@ -25,9 +30,10 @@ type Limiter struct {
 	users map[string][]time.Time
 }
 
-// NewLimiter returns the plugin's limit: PerUserPerMinute questions a minute per user.
+// NewLimiter returns the plugin's limit: PerUserPerMinute questions a minute per user, and
+// AnonymousPerMinute for everyone without a login.
 func NewLimiter() *Limiter {
-	return &Limiter{Max: PerUserPerMinute, Window: limiterWindow, Now: time.Now}
+	return &Limiter{Max: PerUserPerMinute, AnonymousMax: AnonymousPerMinute, Window: limiterWindow, Now: time.Now}
 }
 
 // Allow counts a question for login and reports whether it may go on. When it may
@@ -48,7 +54,11 @@ func (l *Limiter) Allow(login string) (ok bool, retryAfter time.Duration) {
 		}
 	}
 	ts := live(l.users[login], now, l.Window)
-	if len(ts) >= l.Max {
+	limit := l.Max
+	if login == "" {
+		limit = l.AnonymousMax
+	}
+	if len(ts) >= limit {
 		l.users[login] = ts
 		wait := ts[0].Add(l.Window).Sub(now)
 		if wait < time.Second {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 (2026-12-21)
+
+Telopi AI writes real answers (PLT-346,
+[#PRNUM](https://github.com/optiop/telopi-ai/pull/PRNUM)).
+
+- It waits up to 50 seconds for an answer, because Telopi's API now reads this
+  Grafana's live data before it answers, and shows up to 1,500 characters
+  with their line breaks.
+- Visitors without a login may ask 10 questions a minute together, not 3; a
+  person with a login still 3.
+
 ## 0.4.1 (unreleased)
 
 - The app has its own logo, a chat bubble with a spark, in place of the one it

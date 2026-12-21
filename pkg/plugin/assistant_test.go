@@ -223,7 +223,7 @@ func TestAskKeepsOnlyAllowedDestinations(t *testing.T) {
 }
 
 func TestAskTruncatesText(t *testing.T) {
-	long, _ := json.Marshal(map[string]any{"text": strings.Repeat("a", 1000), "suggestions": []any{}})
+	long, _ := json.Marshal(map[string]any{"text": strings.Repeat("a", 2000), "suggestions": []any{}})
 	srv, _ := api(t, 200, string(long), nil)
 	a := &Asker{URL: srv.URL, TokenPath: tokenFile(t, "tok")}
 	if out := decode(t, ask(t, a, "hi")); len(out.Text) != maxText {
