@@ -19,6 +19,7 @@ import {
 } from '../../history';
 import { whenAlone } from '../../when';
 import { HistoryPanel, PanelNotice } from './HistoryPanel';
+import { runDeletion, watchDeletions } from './deletions';
 import { useConversations } from './useConversations';
 
 interface DashboardHit {
@@ -348,6 +349,21 @@ function Composer({ text, setText, onSend, canSend, focusKey }: ComposerProps) {
   );
 }
 
+/** Deletes what the API kept of an answer whose conversation was deleted while it was on its way. */
+async function deleteIfUnwanted(chat: string, deletedSince: (chat: string) => Promise<boolean>) {
+  if (!(await deletedSince(chat))) {
+    return;
+  }
+  try {
+    await deleteConversation(chat);
+  } catch {
+    getAppEvents().publish({
+      type: AppEvents.alertError.name,
+      payload: ['We could not delete it', 'Please try again.'],
+    });
+  }
+}
+
 export function ChatView() {
   const s = useStyles2(getStyles);
   const [text, setText] = useState('');
@@ -365,8 +381,6 @@ export function ChatView() {
   const deleting = useRef(false);
   const historyRef = useRef<HTMLButtonElement>(null);
   const [aiOff, setAiOff] = useState(false);
-  // What was deleted since the page opened: an answer still on its way would be kept again.
-  const forgotten = useRef({ all: 0, ids: new Set<string>() });
   // The conversation on the page or being opened, also for a deletion that takes a while.
   const current = useRef<string>(undefined);
   useEffect(() => {
@@ -396,20 +410,18 @@ export function ChatView() {
     }
     const id = ++nextId.current;
     const thisChat = chat.current;
-    const allForgotten = forgotten.current.all;
+    const deletedSince = watchDeletions();
     setTurns((ts) => [...ts, { id, question: q.trim(), askedAt: new Date().toISOString() }]);
     setText('');
     setFocusKey((k) => k + 1);
     // Claude through Telopi's API when the tenant has AI on; keyword answers otherwise.
     ask(q, chatId).then((reply) => {
-      if (reply.chat && (forgotten.current.all !== allForgotten || forgotten.current.ids.has(reply.chat))) {
-        // Deleted while the answer was on its way: what the API kept just now goes too.
-        deleteConversation(reply.chat).catch(() =>
-          getAppEvents().publish({
-            type: AppEvents.alertError.name,
-            payload: ['We could not delete it', 'Please try again.'],
-          })
-        );
+      if (reply.chat) {
+        deleteIfUnwanted(reply.chat, deletedSince);
+        // The list could not be loaded before, but there is a history: an answer was kept.
+        if (!history.available) {
+          history.load();
+        }
       }
       if (chat.current !== thisChat) {
         return;
@@ -490,22 +502,10 @@ export function ChatView() {
       return;
     }
     const id = target === 'all' ? undefined : target.id;
-    // Noted before the request, so an answer that comes while it runs is deleted too.
-    const { ids } = forgotten.current;
-    if (id) {
-      ids.add(id);
-    } else {
-      forgotten.current.all++;
-    }
     deleting.current = true;
     try {
-      await (id ? deleteConversation(id) : deleteAllConversations());
+      await runDeletion(id, () => (id ? deleteConversation(id) : deleteAllConversations()));
     } catch {
-      if (id) {
-        ids.delete(id);
-      } else {
-        forgotten.current.all--;
-      }
       setPanel({ notice: 'not-deleted' });
       return;
     } finally {

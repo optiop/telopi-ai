@@ -78,6 +78,7 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
 `POST /ask` also takes and returns `chat`, the conversation an answer is kept in.
 When a person deletes a conversation while its answer is still on its way, the page
 deletes it once more after the answer came, because the API kept it then.
+`src/pages/Chat/deletions.ts` remembers that for as long as the browser tab is open.
 
 On the Chat page, nothing can be sent while a question is in flight, and the
 send button stays off for 5 seconds after each answer (the note under the box

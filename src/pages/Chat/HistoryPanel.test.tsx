@@ -64,6 +64,28 @@ function server(method: string, path: string): unknown {
   return { text: 'A new answer.', suggestions: [], chat: A };
 }
 
+/** An answer that comes when the test says so. */
+function later() {
+  const waiting: Array<() => void> = [];
+  return {
+    reply: (data: unknown, status = 200) =>
+      new Observable((o) => {
+        waiting.push(() => {
+          if (status >= 400) {
+            o.error({ status, data });
+            return;
+          }
+          o.next({ status, data });
+          o.complete();
+        });
+      }),
+    come: async () => {
+      await act(async () => waiting.shift()?.());
+      await settle();
+    },
+  };
+}
+
 async function settle() {
   await act(async () => {});
   await act(async () => {});
@@ -233,21 +255,15 @@ describe('Earlier conversations', () => {
     expect(screen.queryByText('Late.')).not.toBeInTheDocument();
   });
 
-  it('deletes an answer again that was on its way while all were deleted, and says when that fails', async () => {
-    let answer: (() => void) | undefined;
-    let remove: (() => void) | undefined;
-    const later = (then: (go: () => void) => void, data: unknown) =>
-      new Observable((o) =>
-        then(() => {
-          o.next({ status: 200, data });
-          o.complete();
-        })
-      );
+  /** Asks in a new chat, and presses "Delete all" while neither has come back. */
+  async function deleteAllWhileAsking(deleteStatus = 200) {
+    const answer = later();
+    const removal = later();
     handle = (method, path) => {
       if (path === '/ask') {
-        return later((go) => (answer = go), { text: 'Late.', suggestions: [], chat: B });
+        return answer.reply({ text: 'Late.', suggestions: [], chat: B });
       }
-      return method === 'DELETE' && path === '/chats' ? later((go) => (remove = go), {}) : server(method, path);
+      return method === 'DELETE' && path === '/chats' ? removal.reply({}, deleteStatus) : server(method, path);
     };
     render(<ChatView />);
     await settle();
@@ -255,17 +271,88 @@ describe('Earlier conversations', () => {
     await click('History');
     await click('Delete all conversations');
     await click('Delete all');
-    // The answer comes before the deletion is done.
     calls.length = 0;
+    return { answer, removal };
+  }
+
+  it('deletes an answer that comes while all are being deleted, once that is done, and says when it fails', async () => {
+    const { answer, removal } = await deleteAllWhileAsking();
     const before = handle;
     handle = (method, path) => (path.startsWith('/chats/') ? fail(502, 'assistant-failed') : before(method, path));
-    await act(async () => answer?.());
-    await settle();
+    await answer.come();
+    expect(calls).toEqual([]);
+    await removal.come();
     expect(calls).toEqual([`DELETE /chats/${B}`]);
-    expect(publish.mock.calls[0][0].payload[0]).toBe('We could not delete it');
-    await act(async () => remove?.());
-    await settle();
+    expect(publish.mock.calls.map(([event]) => event.payload[0])).toContain('We could not delete it');
     expect(screen.getByText('How can I help you today?')).toBeVisible();
+  });
+
+  it('keeps an answer when the deletion failed', async () => {
+    const { answer, removal } = await deleteAllWhileAsking(502);
+    await answer.come();
+    await removal.come();
+    expect(calls).toEqual([]);
+    expect(panel().getByText('We could not delete it')).toBeVisible();
+    expect(screen.getByText('Late.')).toBeInTheDocument();
+  });
+
+  it('deletes a late answer also when the person left the page and came back, but not a newer one', async () => {
+    const answer = later();
+    handle = (method, path) =>
+      path === '/ask' ? answer.reply({ text: 'Late.', suggestions: [], chat: B }) : server(method, path);
+    render(<ChatView />);
+    await settle();
+    await ask('And now?');
+    cleanup();
+    await open();
+    await click('Delete all conversations');
+    await click('Delete all');
+    calls.length = 0;
+    await answer.come();
+    expect(calls).toEqual([`DELETE /chats/${B}`]);
+    calls.length = 0;
+    await ask('A new question');
+    await answer.come();
+    expect(screen.getByText('Late.')).toBeVisible();
+    expect(calls).toEqual(['POST /ask']);
+  });
+
+  it('empties the chat when its first answer comes while its conversation is being deleted', async () => {
+    const answer = later();
+    const removal = later();
+    handle = (method, path) => {
+      if (path === '/ask') {
+        return answer.reply({ text: 'Late.', suggestions: [], chat: B });
+      }
+      return method === 'DELETE' ? removal.reply({}) : server(method, path);
+    };
+    render(<ChatView />);
+    await settle();
+    await ask('And now?');
+    await click('History');
+    await click('Delete “Is my website up?”');
+    await click('Delete');
+    await answer.come();
+    await removal.come();
+    expect(screen.queryByText('Late.')).not.toBeInTheDocument();
+    expect(screen.getByText('How can I help you today?')).toBeVisible();
+  });
+
+  it('shows the button after an answer was kept, when the list could not be loaded before', async () => {
+    handle = (method, path) => (path === '/chats' ? fail(502, 'assistant-failed') : server(method, path));
+    render(<ChatView />);
+    await settle();
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+    handle = server;
+    await ask('Is it up?');
+    expect(screen.getByRole('button', { name: 'History' })).toBeVisible();
+  });
+
+  it('puts the focus back on the button when the panel closes', async () => {
+    await open();
+    await click('Close panel');
+    await act(() => new Promise((done) => setTimeout(done)));
+    expect(screen.getByRole('button', { name: 'History' })).toHaveFocus();
   });
 
   it('keeps the question up while it is deleting, as Cancel could not stop it', async () => {
