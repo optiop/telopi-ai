@@ -1,11 +1,9 @@
-## Project knowledge
+# Telopi
 
-This repository contains a **Grafana plugin**. You must Read @./.config/AGENTS/instructions.md before doing changes.
+This is a Grafana plugin of Telopi's. `README.md` says what it does and how to build it.
 
-The plugin has a Go backend (`pkg/`, `Magefile.go`, executable `gpx_telopi_app`): one resource route, `POST /ask`, that forwards Telopi AI chat questions to Telopi's API. Test it with `go test ./pkg/...`; build it with `mage build:linux build:linuxARM64` after `npm run build`. Destinations the model may return are allowlisted in both `pkg/plugin/assistant.go` and `src/pages/Chat/assistant.ts`; change them together. The backend limits each Grafana user to 3 questions a minute and all anonymous visitors together to 10 (`pkg/plugin/limiter.go`; one package-level limiter shared by every instance and org, because Grafana replaces the instance on each settings save) and the Chat page keeps a 5 s cooldown; the API's fixed off-topic texts are `OFF_TOPIC_TEXTS` in `assistant.ts` (its sentence before and since PLT-331) and must match optiop/gaas. The API answers from this Grafana's live data and may take 45 s, so `AskTimeout` (50 s) stays above that and below CloudFront's 60 s; `maxText` and `MAX_TEXT` (1500) match the API's `MaxText` (optiop/gaas, ADR-0088). See README.md, "Backend".
+Rules:
 
-The app shows as "Telopi AI" with one page, **Chat** (`src/pages/Chat`, the default; `/home` redirects there). **Usage** moved to its own plugin, `optiop-telopiusage-app` in optiop/telopi-usage (PLT-343): `/usage` and `/cardinality` redirect there, and the API's `{kind: "app", page: "cardinality"}` destination opens it (`USAGE_URL` in `src/constants.ts`). The redirects live in `src/components/App/App.tsx`.
-
-## HARD RULE: plain words in everything the app shows (PLT-331)
-
-The people who read Telopi AI inside Grafana are managers, not engineers. Every word the app shows (page names, titles, buttons, tooltips, errors, empty states, keyword answers in `src/pages/Chat/assistant.ts`, `plugin.json`'s name and description, `src/README.md`) is plain, short, everyday language. Never show buzzwords or technical words such as "cardinality", "series", "active series", "telemetry", "observability", "PromQL", "ingest", "label values", "leverage", "insights" or "seamless". When a technical idea cannot be avoided, say what it means ("how much data you send", "what costs you the most", "data streams", "tags"). Names of products the customer knows (Grafana, Kubernetes, Telopi) are fine. Code, comments and these docs may stay technical. `OFF_TOPIC_TEXTS` must still match the API word for word; the chat shows `OFF_TOPIC_PLAIN` (the API's plain sentence) for either.
+1. Mehrshad (`@mehr74`) approves only pull requests that change a production version. Nothing else waits for him.
+2. All designs go in [Figma, "Telopi designs"](https://www.figma.com/design/TkpVMxLIMiqxBCN1J0Vgjv/Telopi-designs).
+3. Everything is tested on stage first, then goes to production.
