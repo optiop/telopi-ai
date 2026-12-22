@@ -3,7 +3,7 @@
 ## 0.6.0 (unreleased)
 
 Earlier conversations, and what Telopi AI can see (PLT-354,
-[#PRNUM](https://github.com/optiop/telopi-ai/pull/PRNUM)).
+[#17](https://github.com/optiop/telopi-ai/pull/17)).
 
 - **History**, a button on the Chat page, opens your own earlier conversations:
   read one again, go on asking in it, or delete one or all of them. It shows only
