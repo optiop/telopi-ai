@@ -206,6 +206,18 @@ export function toDestination(v: unknown): Destination | undefined {
   return undefined;
 }
 
+/** The first four usable suggestions of an answer, new or from an earlier conversation. */
+export function toSuggestions(v: unknown): Suggestion[] {
+  const out: Suggestion[] = [];
+  for (const s of Array.isArray(v) ? v : []) {
+    const to = toDestination(s?.to);
+    if (to && isString(s.title) && s.title.trim() && out.length < 4) {
+      out.push({ title: s.title.trim(), why: isString(s.why) ? s.why.trim() : '', to });
+    }
+  }
+  return out;
+}
+
 /**
  * What the box shows: the model's plain-text answer (absent for keyword answers) and
  * places to go. `retryAfter` (seconds, 0 when unknown) is set when the question was
@@ -216,12 +228,14 @@ export interface Reply {
   suggestions: Suggestion[];
   retryAfter?: number;
   offTopic?: boolean;
+  /** The conversation the answer was kept in; absent when it was not kept. */
+  chat?: string;
 }
 
 export const ASK_URL = '/api/plugins/optiop-telopi-app/resources/ask';
 
 /** The most characters of an answer shown; Telopi's API cuts there too. */
-const MAX_TEXT = 1500;
+export const MAX_TEXT = 1500;
 
 /** The most characters a question may have; the input stops there and the backend cuts there. */
 export const MAX_QUESTION = 300;
@@ -256,9 +270,10 @@ function retryAfterOf(err: unknown): number | undefined {
 /**
  * Asks Claude through the plugin's backend, which calls Telopi's API with the Grafana's
  * token. Anything but a 200 with a usable answer (the tenant has not enabled AI, a daily
- * cap, no token, a timeout) falls back to the keyword answer, without text.
+ * cap, no token, a timeout) falls back to the keyword answer, without text. `chat` is
+ * the conversation to keep it in; Claude is not sent what was asked there before.
  */
-export async function ask(question: string): Promise<Reply> {
+export async function ask(question: string, chat?: string): Promise<Reply> {
   const fallback = (): Reply => ({ suggestions: answer(question) });
   const q = question.trim().slice(0, MAX_QUESTION);
   if (!q || !hasLetters(q)) {
@@ -269,7 +284,7 @@ export async function ask(question: string): Promise<Reply> {
       getBackendSrv().fetch<unknown>({
         url: ASK_URL,
         method: 'POST',
-        data: { question: q },
+        data: { question: q, ...(chat ? { chat } : {}) },
         showErrorAlert: false,
         showSuccessAlert: false,
       })
@@ -277,22 +292,20 @@ export async function ask(question: string): Promise<Reply> {
     if (res.status !== 200 || !res.data || typeof res.data !== 'object') {
       return fallback();
     }
-    const body = res.data as { text?: unknown; suggestions?: unknown };
+    const body = res.data as { text?: unknown; suggestions?: unknown; chat?: unknown };
     const text = isString(body.text) ? body.text.trim().slice(0, MAX_TEXT) : '';
     if (OFF_TOPIC_TEXTS.includes(text)) {
       return { text, suggestions: [], offTopic: true };
     }
-    const suggestions: Suggestion[] = [];
-    for (const s of Array.isArray(body.suggestions) ? body.suggestions : []) {
-      const to = toDestination(s?.to);
-      if (to && isString(s.title) && s.title.trim() && suggestions.length < 4) {
-        suggestions.push({ title: s.title.trim(), why: isString(s.why) ? s.why.trim() : '', to });
-      }
-    }
+    const suggestions = toSuggestions(body.suggestions);
     if (!text && !suggestions.length) {
       return fallback();
     }
-    return { ...(text ? { text } : {}), suggestions };
+    return {
+      ...(text ? { text } : {}),
+      suggestions,
+      ...(isString(body.chat) && body.chat ? { chat: body.chat } : {}),
+    };
   } catch (err) {
     const retryAfter = retryAfterOf(err);
     return retryAfter === undefined ? fallback() : { ...fallback(), retryAfter };

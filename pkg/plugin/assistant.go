@@ -15,7 +15,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 )
 
@@ -68,11 +67,14 @@ var forwardedReasons = map[string]bool{"ai-not-enabled": true}
 
 type askRequest struct {
 	Question string `json:"question"`
+	// Chat is the conversation to go on with, when the page has one.
+	Chat string `json:"chat"`
 }
 
 type apiRequest struct {
 	Question string `json:"question"`
 	User     string `json:"user"`
+	Chat     string `json:"chat,omitempty"`
 }
 
 // rawDestination is what the API (that is, the model) sent; fields are pointers so a
@@ -96,6 +98,7 @@ type rawSuggestion struct {
 type apiResponse struct {
 	Text        string          `json:"text"`
 	Suggestions []rawSuggestion `json:"suggestions"`
+	Chat        string          `json:"chat"`
 }
 
 // Suggestion is a place to go, in the frontend's Suggestion shape.
@@ -109,6 +112,8 @@ type Suggestion struct {
 type Answer struct {
 	Text        string       `json:"text"`
 	Suggestions []Suggestion `json:"suggestions"`
+	// Chat is the conversation the answer was kept in; empty when it was not kept.
+	Chat string `json:"chat,omitempty"`
 }
 
 func (a *Asker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -133,10 +138,7 @@ func (a *Asker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := ""
-	if u := backend.PluginConfigFromContext(r.Context()).User; u != nil {
-		user = u.Login
-	}
+	user := login(r)
 	if ok, wait := a.limiter().Allow(user); !ok {
 		writeRateLimited(w, int((wait+time.Second-1)/time.Second))
 		return
@@ -150,7 +152,11 @@ func (a *Asker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, _ := json.Marshal(apiRequest{Question: question, User: user})
+	chat := ""
+	if chatID.MatchString(in.Chat) {
+		chat = in.Chat
+	}
+	body, _ := json.Marshal(apiRequest{Question: question, User: user, Chat: chat})
 
 	ctx, cancel := context.WithTimeout(r.Context(), AskTimeout)
 	defer cancel()
@@ -212,6 +218,9 @@ func (a *Asker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answer := sanitize(out)
+	if chatID.MatchString(out.Chat) {
+		answer.Chat = out.Chat
+	}
 	if answer.Text == "" && len(answer.Suggestions) == 0 {
 		writeReason(w, http.StatusBadGateway, "assistant-empty-answer")
 		return

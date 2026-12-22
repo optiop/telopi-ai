@@ -5,7 +5,7 @@ billing, plan, keys, members and connecting sources stay in the Telopi panel
 (`telopi.com/app`, `stage.telopi.com/app` on stage).
 
 It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
-`optiop-telopi-app`, shown in Grafana's menu as **Telopi AI**. Its page is:
+`optiop-telopi-app`, shown in Grafana's menu as **Telopi AI**. Its pages are:
 
 - **Chat**, the default page (`/a/optiop-telopi-app/chat`; the old `/home`
   redirects there): only a chat box that looks like Claude's. Empty, it greets
@@ -17,8 +17,20 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
   each question to the plugin's backend (`POST /ask`), which asks Claude through
   Telopi's API; on anything but a 200 the page falls back to the keyword rules in
   the same file. Either way it only offers the destinations listed there. The API
-  answers each question on its own: the thread lives only in the page's state,
-  and nothing claims the assistant remembers earlier messages. "New chat" clears it.
+  answers each question on its own, and nothing claims the assistant remembers
+  earlier messages. "New chat" empties the thread. **History** opens the person's
+  own earlier conversations in a side panel (`HistoryPanel.tsx`), to open, go on
+  asking in, or delete one or all of. The button is there only where Telopi's API
+  keeps a history for this person: not when it is switched off
+  (`ASSISTANT_HISTORY_DAYS` in optiop/gaas, ADR-0094), not for a visitor or an
+  account made inside Grafana, and not in a Grafana without Telopi.
+- **What it can see** (`/a/optiop-telopi-app/what-it-can-see`): what Telopi AI may
+  look at and do in this Grafana, in the words Telopi's API gives. In a Grafana
+  without Telopi it says "Not available".
+
+No page is `defaultNav` in `plugin.json`: Grafana leaves that one out of the menu.
+The app's bare path opens Chat (`App.tsx`).
+
 **Usage** has its own plugin since PLT-343: `optiop-telopiusage-app` in
 [optiop/telopi-usage](https://github.com/optiop/telopi-usage). This app sends its
 old `/usage` and `/cardinality` paths there, and the API's
@@ -53,6 +65,19 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
   with `Retry-After: N` at once. It forwards only `{question, user}` and never
   the API's error bodies: a 403 reason other than `ai-not-enabled` becomes
   `forbidden`, and a non-numeric `Retry-After` is dropped.
+
+`pkg/plugin/history.go` serves the rest, from the same API with the same token:
+
+- `GET /chats` (`{chats, days}`), `DELETE /chats`, `GET /chats/{id}` and
+  `DELETE /chats/{id}`: the person's own conversations. Who is asking is the login
+  Grafana gives the backend, sent as `X-Telopi-User`; nothing the browser sends can
+  change it. Links in stored answers pass the same allowlist as new ones. A 404 is
+  `no-history` (hide it) or `not-found` (that conversation is gone);
+- `GET /connections`: what Telopi AI may look at, for visitors too.
+
+`POST /ask` also takes and returns `chat`, the conversation an answer is kept in.
+When a person deletes a conversation while its answer is still on its way, the page
+deletes it once more after the answer came, because the API kept it then.
 
 On the Chat page, nothing can be sent while a question is in flight, and the
 send button stays off for 5 seconds after each answer (the note under the box

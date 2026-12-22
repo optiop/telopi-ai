@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -11,7 +12,8 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/resource/httpadapter"
 )
 
-// App is the plugin instance. Its only resource route is POST /ask.
+// App is the plugin instance. Its resource routes are POST /ask, a person's own
+// conversations (/chats) and what Telopi AI may look at (GET /connections).
 type App struct {
 	backend.CallResourceHandler
 }
@@ -33,15 +35,29 @@ func NewApp(_ context.Context, _ backend.AppInstanceSettings) (instancemgmt.Inst
 	if url == "" {
 		url = DefaultAssistantURL
 	}
-	asker := &Asker{
-		URL:       url,
-		TokenPath: DefaultTokenPath,
+	return &App{CallResourceHandler: httpadapter.New(routes(url, DefaultTokenPath))}, nil
+}
+
+// routes serves every resource route from Telopi's API, whose POST /assistant/ask is at askURL.
+func routes(askURL, tokenPath string) *http.ServeMux {
+	mux := http.NewServeMux()
+	mux.Handle("/ask", &Asker{
+		URL:       askURL,
+		TokenPath: tokenPath,
 		Client:    &http.Client{Timeout: AskTimeout},
 		Limiter:   sharedLimiter,
+	})
+	history := &History{
+		URL:       strings.TrimSuffix(askURL, "/ask"),
+		TokenPath: tokenPath,
+		Client:    &http.Client{Timeout: HistoryTimeout},
 	}
-	mux := http.NewServeMux()
-	mux.Handle("/ask", asker)
-	return &App{CallResourceHandler: httpadapter.New(mux)}, nil
+	mux.HandleFunc("GET /chats", history.List)
+	mux.HandleFunc("DELETE /chats", history.Delete)
+	mux.HandleFunc("GET /chats/{chat}", history.Open)
+	mux.HandleFunc("DELETE /chats/{chat}", history.Delete)
+	mux.HandleFunc("GET /connections", history.Connections)
+	return mux
 }
 
 // Dispose is called when Grafana replaces the instance; there is nothing to release.
@@ -51,3 +67,7 @@ func (a *App) Dispose() {}
 // Grafana before it answers, for at most 45 s (optiop/gaas, answerWithin). Under the
 // 60 s after which CloudFront gives up.
 const AskTimeout = 50 * time.Second
+
+// HistoryTimeout bounds a call for the history: the API asks this Grafana how the
+// person signed in, then reads its database.
+const HistoryTimeout = 15 * time.Second

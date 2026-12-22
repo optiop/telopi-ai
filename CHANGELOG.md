@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+Earlier conversations, and what Telopi AI can see (PLT-354,
+[#PRNUM](https://github.com/optiop/telopi-ai/pull/PRNUM)).
+
+- **History**, a button on the Chat page, opens your own earlier conversations:
+  read one again, go on asking in it, or delete one or all of them. It shows only
+  where Telopi keeps a history for you, which is nowhere yet: it needs the
+  platform release with optiop/gaas#1377 and `ASSISTANT_HISTORY_DAYS` set.
+- **What it can see**, a new page under Chat, lists what Telopi AI may look at in
+  your Grafana.
+- Each question shows when it was asked, and the page says so when AI is off for
+  your organization.
+- Both pages are in Grafana's menu under Telopi AI.
+
 ## 0.5.0 (2026-12-21)
 
 Telopi AI writes real answers (PLT-346,

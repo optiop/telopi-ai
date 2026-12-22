@@ -1,13 +1,25 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, keyframes } from '@emotion/css';
-import { GrafanaTheme2, locationUtil } from '@grafana/data';
-import { config, getBackendSrv } from '@grafana/runtime';
-import { Button, Icon, TextArea, useStyles2 } from '@grafana/ui';
+import { AppEvents, GrafanaTheme2, locationUtil } from '@grafana/data';
+import { config, getAppEvents, getBackendSrv } from '@grafana/runtime';
+import { Alert, Button, ConfirmModal, Icon, TextArea, useStyles2 } from '@grafana/ui';
 import { Destination, EXAMPLES, MAX_QUESTION, OFF_TOPIC_PLAIN, Reply, Suggestion, ask, searchTerms } from './assistant';
 import { findDataSource } from '../../dataSources';
 import { exploreUrl } from '../../explore';
 import { RUM_APP_ID, USAGE_URL } from '../../constants';
 import { telopiPanelUrl } from '../../telopiPanel';
+import {
+  Conversation,
+  HistoryError,
+  MAX_MESSAGES,
+  deleteAllConversations,
+  deleteConversation,
+  listSources,
+  openConversation,
+} from '../../history';
+import { whenAlone } from '../../when';
+import { HistoryPanel, PanelNotice } from './HistoryPanel';
+import { useConversations } from './useConversations';
 
 interface DashboardHit {
   uid: string;
@@ -20,7 +32,16 @@ interface DashboardHit {
 interface Turn {
   id: number;
   question: string;
+  askedAt: string;
   reply?: Reply;
+  /** From an earlier conversation: shown as it was kept, without looking for dashboards again. */
+  earlier?: boolean;
+}
+
+/** An earlier conversation that is not on the page yet, or could not be. */
+interface Opening {
+  conversation: Conversation;
+  state: 'loading' | 'failed' | 'gone';
 }
 
 const EXPLORE_TYPE = { metrics: 'prometheus', logs: 'loki', traces: 'tempo' } as const;
@@ -202,13 +223,13 @@ function Thinking() {
 }
 
 /** Telopi AI's answer: plain text (no bubble, like Claude), then places to go. */
-function Answer({ question, reply }: { question: string; reply: Reply }) {
+function Answer({ question, reply, earlier }: { question: string; reply: Reply; earlier?: boolean }) {
   const s = useStyles2(getStyles);
   const offTopic = Boolean(reply.offTopic);
   // Only the suggestions this Grafana can act on: no RUM link without the RUM app, no new dashboard for a Viewer.
   const suggestions = useMemo(() => reply.suggestions.filter((sg) => hrefFor(sg.to)), [reply]);
   const terms = useMemo(() => searchTerms(question), [question]);
-  const matches = useMatches(terms, !offTopic);
+  const matches = useMatches(terms, !offTopic && !earlier);
   const limited = reply.retryAfter !== undefined;
   const text = offTopic ? OFF_TOPIC_PLAIN : reply.text;
   const hasLinks = suggestions.length > 0 || matches.length > 0;
@@ -334,8 +355,33 @@ export function ChatView() {
   const [focusKey, setFocusKey] = useState(0);
   const [remaining, startCooldown] = useCooldown();
   const nextId = useRef(0);
-  // Bumped by "New chat", so an answer that comes back afterwards does not pause the new chat.
+  // The conversation the answers are kept in; none until the first answer was kept.
+  const [chatId, setChatId] = useState<string>();
+  const [opening, setOpening] = useState<Opening>();
+  const history = useConversations();
+  const [panel, setPanel] = useState<{ notice?: PanelNotice }>();
+  const [toDelete, setToDelete] = useState<Conversation | 'all'>();
+  // While true the question stays up: Cancel could no longer stop the deletion.
+  const deleting = useRef(false);
+  const historyRef = useRef<HTMLButtonElement>(null);
+  const [aiOff, setAiOff] = useState(false);
+  // What was deleted since the page opened: an answer still on its way would be kept again.
+  const forgotten = useRef({ all: 0, ids: new Set<string>() });
+  // The conversation on the page or being opened, also for a deletion that takes a while.
+  const current = useRef<string>(undefined);
+  useEffect(() => {
+    current.current = opening?.conversation.id ?? chatId;
+  }, [opening, chatId]);
+  // Bumped by "New chat" and by opening another conversation, so an answer that comes back afterwards does not pause the new chat.
   const chat = useRef(0);
+  // Best effort: without an answer the page just does not say that AI is off.
+  useEffect(() => {
+    listSources().then(
+      (sources) => setAiOff(sources.some((source) => source.status === 'ai-off')),
+      () => {}
+    );
+  }, []);
+
   const scroller = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
 
@@ -350,13 +396,26 @@ export function ChatView() {
     }
     const id = ++nextId.current;
     const thisChat = chat.current;
-    setTurns((ts) => [...ts, { id, question: q.trim() }]);
+    const allForgotten = forgotten.current.all;
+    setTurns((ts) => [...ts, { id, question: q.trim(), askedAt: new Date().toISOString() }]);
     setText('');
     setFocusKey((k) => k + 1);
     // Claude through Telopi's API when the tenant has AI on; keyword answers otherwise.
-    ask(q).then((reply) => {
+    ask(q, chatId).then((reply) => {
+      if (reply.chat && (forgotten.current.all !== allForgotten || forgotten.current.ids.has(reply.chat))) {
+        // Deleted while the answer was on its way: what the API kept just now goes too.
+        deleteConversation(reply.chat).catch(() =>
+          getAppEvents().publish({
+            type: AppEvents.alertError.name,
+            payload: ['We could not delete it', 'Please try again.'],
+          })
+        );
+      }
       if (chat.current !== thisChat) {
         return;
+      }
+      if (reply.chat) {
+        setChatId(reply.chat);
       }
       setTurns((ts) => ts.map((t) => (t.id === id ? { ...t, reply } : t)));
       // A 429 without a known wait (retryAfter 0) waits the minute the note shows.
@@ -371,8 +430,99 @@ export function ChatView() {
   const newChat = () => {
     chat.current++;
     setTurns([]);
+    setChatId(undefined);
+    setOpening(undefined);
     setText('');
     setFocusKey((k) => k + 1);
+  };
+
+  const open = (conversation: Conversation) => {
+    setPanel(undefined);
+    if (conversation.id === chatId && !opening) {
+      return;
+    }
+    const thisChat = ++chat.current;
+    setTurns([]);
+    setChatId(undefined);
+    setOpening({ conversation, state: 'loading' });
+    openConversation(conversation.id).then(
+      (questions) => {
+        if (chat.current !== thisChat) {
+          return;
+        }
+        setOpening(undefined);
+        setChatId(conversation.id);
+        setTurns(
+          questions.map((m) => ({
+            id: ++nextId.current,
+            question: m.question,
+            askedAt: m.askedAt,
+            reply: { ...(m.text ? { text: m.text } : {}), suggestions: m.suggestions },
+            earlier: true,
+          }))
+        );
+        setFocusKey((k) => k + 1);
+      },
+      (err) => {
+        if (chat.current === thisChat) {
+          const gone = err instanceof HistoryError && err.problem === 'gone';
+          setOpening({ conversation, state: gone ? 'gone' : 'failed' });
+        }
+      }
+    );
+  };
+
+  const showHistory = () => {
+    setPanel({});
+    history.load();
+  };
+
+  const closePanel = () => {
+    setPanel(undefined);
+    // The panel may have been opened again after a question whether to delete, so it no longer
+    // knows where the focus was.
+    setTimeout(() => historyRef.current?.focus());
+  };
+
+  const confirmDelete = async () => {
+    const target = toDelete;
+    if (!target || deleting.current) {
+      return;
+    }
+    const id = target === 'all' ? undefined : target.id;
+    // Noted before the request, so an answer that comes while it runs is deleted too.
+    const { ids } = forgotten.current;
+    if (id) {
+      ids.add(id);
+    } else {
+      forgotten.current.all++;
+    }
+    deleting.current = true;
+    try {
+      await (id ? deleteConversation(id) : deleteAllConversations());
+    } catch {
+      if (id) {
+        ids.delete(id);
+      } else {
+        forgotten.current.all--;
+      }
+      setPanel({ notice: 'not-deleted' });
+      return;
+    } finally {
+      deleting.current = false;
+      setToDelete(undefined);
+    }
+    history.forget(id);
+    if (id && id !== current.current) {
+      setPanel({ notice: 'deleted' });
+      return;
+    }
+    setPanel(undefined);
+    newChat();
+    getAppEvents().publish({
+      type: AppEvents.alertSuccess.name,
+      payload: [id ? 'Conversation deleted' : 'All conversations deleted'],
+    });
   };
 
   // While waiting, show the newest question at the bottom. Once its answer arrives, bring the
@@ -402,12 +552,101 @@ export function ChatView() {
     </>
   );
 
+  const historyButton = history.available && (
+    <Button ref={historyRef} variant="primary" fill="text" size="sm" icon="history" onClick={showHistory}>
+      History
+    </Button>
+  );
+  const newChatButton = (
+    <Button variant="primary" fill="text" size="sm" icon="plus" onClick={newChat}>
+      New chat
+    </Button>
+  );
+  // The panel makes way for the question whether to delete, and comes back after it.
+  const overlays = (
+    <>
+      {panel && history.available && !toDelete && (
+        <HistoryPanel
+          data={history.data}
+          failed={history.failed}
+          aiOff={aiOff}
+          openId={chatId}
+          notice={panel.notice}
+          onClose={closePanel}
+          onRetry={history.retry}
+          onOpen={open}
+          onDelete={setToDelete}
+          onDeleteAll={() => setToDelete('all')}
+        />
+      )}
+      <ConfirmModal
+        isOpen={Boolean(toDelete)}
+        title={toDelete === 'all' ? 'Delete all your conversations?' : 'Delete this conversation?'}
+        body={
+          toDelete === 'all'
+            ? 'All your questions and answers in this Grafana will be deleted, also the conversation that is open. You cannot undo this.'
+            : `“${toDelete?.title}” and its answers will be deleted. You cannot undo this.`
+        }
+        confirmText={toDelete === 'all' ? 'Delete all' : 'Delete'}
+        onConfirm={confirmDelete}
+        onDismiss={() => !deleting.current && setToDelete(undefined)}
+      />
+    </>
+  );
+
+  if (opening) {
+    return (
+      <div className={s.root}>
+        <div className={s.topBar}>
+          {historyButton}
+          {newChatButton}
+        </div>
+        <div className={s.scroller}>
+          <div className={s.column}>
+            {opening.state === 'loading' && (
+              <div className={s.opening} role="status">
+                <Mark />
+                <span className={s.openingText}>Opening the conversation…</span>
+              </div>
+            )}
+            {opening.state === 'failed' && (
+              <Alert title="We could not open this conversation" severity="error">
+                <Button variant="secondary" icon="sync" onClick={() => open(opening.conversation)}>
+                  Try again
+                </Button>
+              </Alert>
+            )}
+            {opening.state === 'gone' && (
+              <div className={s.gone} role="status">
+                <p className={s.goneTitle}>This conversation is no longer here</p>
+                <p className={s.openingText}>It was deleted, or its messages were too old.</p>
+                <Button icon="plus" onClick={newChat}>
+                  New chat
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+        {overlays}
+      </div>
+    );
+  }
+
   if (!turns.length) {
     return (
       <div className={s.root}>
+        {historyButton && <div className={s.topBar}>{historyButton}</div>}
         <div className={s.empty}>
           <Mark large />
           <h1 className={s.greeting}>How can I help you today?</h1>
+          {aiOff && (
+            <div className={s.column}>
+              <Alert title="AI is off for your organization" severity="info" bottomSpacing={0}>
+                You get links that may help, no written answers, and new questions are not kept. The owner of your
+                organization can switch AI on in Telopi.
+              </Alert>
+            </div>
+          )}
           <div className={s.column}>
             {composer}
             {note}
@@ -420,6 +659,7 @@ export function ChatView() {
             ))}
           </div>
         </div>
+        {overlays}
       </div>
     );
   }
@@ -427,19 +667,22 @@ export function ChatView() {
   return (
     <div className={s.root}>
       <div className={s.topBar}>
-        <Button variant="secondary" fill="text" size="sm" icon="plus" onClick={newChat}>
-          New chat
-        </Button>
+        {historyButton}
+        {newChatButton}
       </div>
       <div className={s.scroller} ref={scroller}>
         <div className={s.column}>
+          {turns.filter((t) => t.earlier).length >= MAX_MESSAGES && (
+            <p className={s.cut}>Only the newest {MAX_MESSAGES} questions are shown.</p>
+          )}
           <div className={s.thread} role="log" aria-live="polite" aria-busy={loading} aria-label="Conversation">
             {turns.map((t) => (
               <React.Fragment key={t.id}>
                 <div className={s.userRow} ref={t === last ? lastQuestion : undefined}>
+                  <span className={s.muted}>{whenAlone(t.askedAt)}</span>
                   <div className={s.bubble}>{t.question}</div>
                 </div>
-                {t.reply ? <Answer question={t.question} reply={t.reply} /> : <Thinking />}
+                {t.reply ? <Answer question={t.question} reply={t.reply} earlier={t.earlier} /> : <Thinking />}
               </React.Fragment>
             ))}
           </div>
@@ -451,6 +694,7 @@ export function ChatView() {
           {note}
         </div>
       </div>
+      {overlays}
     </div>
   );
 }
@@ -507,9 +751,37 @@ const getStyles = (theme: GrafanaTheme2) => ({
     '&:focus-visible': { outline: `2px solid ${theme.colors.primary.border}`, outlineOffset: 2 },
     '&:disabled': { cursor: 'not-allowed', opacity: 0.6 },
   }),
-  topBar: css({ display: 'flex', justifyContent: 'flex-end', padding: theme.spacing(1, 2, 0) }),
+  topBar: css({
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: theme.spacing(1),
+    padding: theme.spacing(1, 2, 0),
+  }),
+  opening: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(1.5) }),
+  openingText: css({ margin: 0, color: theme.colors.text.secondary }),
+  gone: css({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    padding: theme.spacing(4, 2),
+    textAlign: 'center',
+    '& button': { marginTop: theme.spacing(2) },
+  }),
+  goneTitle: css({ margin: 0, fontWeight: theme.typography.fontWeightMedium }),
+  cut: css({
+    margin: theme.spacing(0, 0, 3),
+    textAlign: 'center',
+    color: theme.colors.text.secondary,
+    fontSize: theme.typography.sm.fontSize,
+  }),
   scroller: css({ flex: 1, minHeight: 0, overflowY: 'auto', padding: theme.spacing(2, 0) }),
-  userRow: css({ display: 'flex', justifyContent: 'flex-end', scrollMarginTop: theme.spacing(2) }),
+  userRow: css({
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: theme.spacing(0.5),
+    scrollMarginTop: theme.spacing(2),
+  }),
   thread: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(3) }),
   bubble: css({
     maxWidth: '80%',
