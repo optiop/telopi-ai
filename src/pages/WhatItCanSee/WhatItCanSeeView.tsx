@@ -89,7 +89,16 @@ export function WhatItCanSeeView() {
         What Telopi AI may look at to answer your questions. This is how it is set up, not a live check.
       </p>
       <div className={s.cards} aria-busy={sources === 'loading'}>
-        {sources === 'loading' && <p className={s.description}>Loading…</p>}
+        {sources === 'loading' && (
+          <div className={cx(s.card, s.head)} role="status">
+            <span className="sr-only">Loading what Telopi AI can see</span>
+            <div className={s.greySquare} />
+            <div className={s.headText}>
+              <div className={s.greyBar} />
+              <div className={cx(s.greyBar, s.greyBarLong)} />
+            </div>
+          </div>
+        )}
         {sources === 'not-yet' && (
           // Telopi's API is older than this page. Trying again would not help.
           <Alert title="This page is not ready yet" severity="info" bottomSpacing={0}>
@@ -143,6 +152,20 @@ const getStyles = (theme: GrafanaTheme2) => ({
     background: theme.colors.background.secondary,
     color: theme.colors.warning.text,
   }),
+  greySquare: css({
+    flexShrink: 0,
+    width: 40,
+    height: 40,
+    borderRadius: theme.shape.radius.default,
+    background: theme.colors.secondary.main,
+  }),
+  greyBar: css({
+    width: '25%',
+    height: 16,
+    borderRadius: theme.shape.radius.default,
+    background: theme.colors.secondary.main,
+  }),
+  greyBarLong: css({ width: '66%', height: 12, marginTop: theme.spacing(1.5) }),
   headText: css({ flex: 1, minWidth: 0 }),
   titleRow: css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing(1) }),
   name: css({ margin: 0, fontSize: theme.typography.md.fontSize, fontWeight: theme.typography.fontWeightMedium }),

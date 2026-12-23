@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { WhatItCanSeeView } from './WhatItCanSeeView';
 
 const fetch = jest.fn();
@@ -42,6 +42,13 @@ describe('WhatItCanSeeView', () => {
     expect(screen.getByText('Can only read')).toBeVisible();
     expect(screen.getByRole('heading', { name: heading })).toBeVisible();
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Read log lines', 'Find dashboards']);
+  });
+
+  it('shows grey boxes while it loads, and says so to a screen reader', async () => {
+    fetch.mockReturnValue(NEVER);
+    await show();
+    expect(screen.getByRole('status')).toHaveTextContent(/^Loading what Telopi AI can see$/);
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
   });
 
   it('says it is not available in a Grafana without Telopi', async () => {
