@@ -337,8 +337,14 @@ describe('Integrations', () => {
   it('shows how to add one, with the key’s username and no password, and changes when data arrives', async () => {
     await show('/integrations/postgresql');
     expect(screen.getByText('Nothing arrives yet')).toBeVisible();
-    expect(screen.getByLabelText('Alloy’s configuration')).toHaveTextContent('user = "c-example-aaaaaa"');
+    expect(screen.getByLabelText('Code for Alloy')).toHaveTextContent('user = "c-example-aaaaaa"');
     expect(screen.getByText('POSTGRESQL_DSN')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'The guide for PostgreSQL' })).toHaveAttribute(
+      'href',
+      'https://telopi.com/app/integrations/postgresql'
+    );
+    // Where the code goes is the guide's to say: Kafka's needs an Alloy of its own.
+    expect(document.body).not.toHaveTextContent(/restart|Alloy’s configuration/i);
     expect(screen.getByRole('link', { name: 'Open the dashboard' })).toHaveAttribute('href', '/d/telopi-postgresql');
     await click('Make a key at Telopi');
     expect(links()).toEqual([{ action: 'key_create', name: 'PostgreSQL' }]);

@@ -193,8 +193,8 @@ function IntegrationPage({ item, keys: read }: { item: Integration; keys: Loaded
       <Steps>
         <Step
           n={1}
-          title="Set these on the server where Alloy runs"
-          text="Alloy is the program that sends your data. The guide shows how to set them, and what else is needed."
+          title="Have these ready"
+          text="Alloy is the program that sends your data, and it needs these. The guide says how to set them."
         >
           <dl className={s.fills}>
             {item.env.map((e) => (
@@ -215,7 +215,7 @@ function IntegrationPage({ item, keys: read }: { item: Integration; keys: Loaded
           )}
           <LinkProblem link={link} />
         </Step>
-        <Step n={2} title="Add this to Alloy’s configuration" text="It holds no password.">
+        <Step n={2} title="Copy this code and fill it in" text="It is for Alloy, and holds no password.">
           {keyed && !keys && read.problem && (
             <p>
               We could not read your keys, so the username is not filled in.{' '}
@@ -256,14 +256,23 @@ function IntegrationPage({ item, keys: read }: { item: Integration; keys: Loaded
               </dl>
             </>
           )}
-          <pre className={s.code} role="region" tabIndex={0} aria-label="Alloy’s configuration">
+          <pre className={s.code} role="region" tabIndex={0} aria-label="Code for Alloy">
             {code}
           </pre>
           <ClipboardButton icon="copy" variant="secondary" getText={() => code}>
             Copy
           </ClipboardButton>
         </Step>
-        <Step n={3} title="Restart Alloy" text="The first data usually arrives within a few minutes." />
+        {/* Never where: Kafka's code in the Alloy that sends the rest stops all of it while Kafka is away (PLT-261). */}
+        <Step
+          n={3}
+          title="Follow the guide"
+          text="It says where the code goes and how to start it, which differs between integrations. The first data usually arrives within a few minutes after that."
+        >
+          <OutLink href={telopiPanelPage(`integrations/${encodeURIComponent(item.id)}`)}>
+            The guide for {item.name}
+          </OutLink>
+        </Step>
       </Steps>
       {has.length > 0 && (
         <section className={`${s.box} ${s.padded} ${s.between}`}>
@@ -278,9 +287,6 @@ function IntegrationPage({ item, keys: read }: { item: Integration; keys: Loaded
           )}
         </section>
       )}
-      <p>
-        <OutLink href={telopiPanelPage(`integrations/${encodeURIComponent(item.id)}`)}>The full guide</OutLink>
-      </p>
     </>
   );
 }
