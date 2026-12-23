@@ -85,7 +85,8 @@ it is not ready yet.
 
 On the Chat page, nothing can be sent while a question is in flight, and the
 send button stays off for 5 seconds after each answer (the note under the box
-says "You can ask again in N seconds"; after a 429, the wait, up to a minute).
+says "You can ask again in N seconds"; after a 429, the wait, up to a minute; no note when the day's questions are used up,
+as the answer says how long).
 The input stops at 300 characters and shows a counter from 250. On 429 the
 answer says "You asked many questions in a short time. Please try again in N
 seconds." with the keyword answers, or, for a wait of more than a minute, "Today's
