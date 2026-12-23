@@ -37,8 +37,7 @@ old `/usage` and `/cardinality` paths there, and the API's
 `{kind: "app", page: "cardinality"}` answer card links there
 (`USAGE_URL` in `src/constants.ts`).
 
-Everything the app shows is written in plain, everyday words for managers (the
-hard rule in `CLAUDE.md`, PLT-331).
+Everything the app shows is written in plain, everyday words for managers.
 
 ## Backend: Telopi AI answers with Claude
 
