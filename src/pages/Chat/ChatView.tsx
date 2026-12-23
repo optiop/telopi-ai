@@ -469,6 +469,7 @@ export function ChatView() {
 
   const sayHistoryGone = () => {
     setPanel(undefined);
+    setToDelete(undefined);
     setFocusKey((k) => k + 1);
     getAppEvents().publish({
       type: AppEvents.alertWarning.name,

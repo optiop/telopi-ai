@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { ChatView } from './ChatView';
 
 const get = jest.fn();
@@ -429,6 +429,28 @@ describe('Earlier conversations', () => {
     noPanel();
     expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
     expect(screen.getAllByText(/checkout slow/)[0]).toBeVisible();
+  });
+
+  it('closes the question whether to delete when the history is found gone', async () => {
+    await open();
+    await click('Close panel');
+    const list = new Subject<unknown>();
+    handle = (method, path) => (path === '/chats' ? list : server(method, path));
+    await click('History');
+    await click('Delete “Is my website up?”');
+    expect(screen.getByText('Delete this conversation?')).toBeVisible();
+    await act(async () => list.error({ status: 404, data: { reason: 'no-history' } }));
+    expect(screen.queryByText('Delete this conversation?')).not.toBeInTheDocument();
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the button when this Grafana cannot ask for a moment', async () => {
+    await open();
+    await click('Close panel');
+    handle = () => fail(503, 'assistant-not-configured');
+    await click('History');
+    expect(panel().getByText('We could not load your conversations')).toBeVisible();
+    expect(publish).not.toHaveBeenCalled();
   });
 
   it('does not say deleted when the API has no such route', async () => {

@@ -29,13 +29,13 @@ export function useConversations() {
           return false;
         }
         const problem = err instanceof HistoryError ? err.problem : 'failed';
-        // An outage tells nothing about whether there is a history, so the button stays as it
+        // Only "no history" tells that there is none. On anything else the button stays as it
         // was: hidden before the first list came, and shown after it, with "Try again" inside.
-        if (problem !== 'failed') {
+        if (problem === 'none') {
           setAvailable(false);
         }
         setFailed(true);
-        return problem !== 'failed';
+        return problem === 'none';
       }
     );
   }, []);

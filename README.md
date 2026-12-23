@@ -76,7 +76,8 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
 
 `POST /ask` also takes and returns `chat`, the conversation an answer is kept in.
 When a person deletes a conversation while its answer is still on its way, the page
-deletes it once more after the answer came, because the API kept it then.
+deletes it once more after the answer came. Telopi's API does not keep such an answer
+(gaas ADR-0094), so this is only for the moments it cannot see and for an older API.
 `src/pages/Chat/deletions.ts` remembers that for as long as the browser tab is open.
 Where the history is gone with the page open (the person left the organization, or it was
 switched off), opening the list, or opening or deleting a conversation, hides the button and
