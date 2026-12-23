@@ -26,9 +26,27 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
   account made inside Grafana, and not in a Grafana without Telopi.
   While the customer's Grafana is new, the start content stands under the question
   box (below, "A new customer's Grafana").
+- **Alerts and findings** (`/a/optiop-telopi-app/alerts`): this Grafana's alerts with what
+  Telopi AI found about each (below).
 - **What it can see** (`/a/optiop-telopi-app/what-it-can-see`): what Telopi AI may
   look at and do in this Grafana, in the words Telopi's API gives. In a Grafana
   without Telopi it says "Not available".
+
+### Alerts and findings
+
+`src/pages/Alerts/` (PLT-318, ADR-0092 in optiop/gaas; design: page "PLT-318 Alerts and
+findings" in Figma) lists what fires now and what fired in the last 30 days. Each alert has
+its own address, `/alerts/<fingerprint>-<start in seconds>`, with the whole finding.
+
+- Only members of the organization who came in through Telopi's sign-in see it; Telopi's API
+  decides that.
+- It only reads, so it takes no AI units. What takes one (asking again) is a link to
+  Telopi and says so. While the page is seen it reads again every minute, and every 30
+  seconds while Telopi AI is looking at an alert.
+- A finding is shown as plain text with headings, lists and code (`answer.ts`). Links,
+  pictures and HTML in it stay text: a customer's log line can end up in an answer.
+- "New ones come on ..." shows only when the API gives a `next_month` for the month the alert
+  fired in, so a plan whose AI units do not come again promises none.
 
 ### A new customer's Grafana
 
@@ -100,6 +118,9 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
   Grafana gives the backend, sent as `X-Telopi-User`; nothing the browser sends can
   change it. Links in stored answers pass the same allowlist as new ones. A 404 is
   `no-history` (hide it) or `not-found` (that conversation is gone);
+- `GET /alerts` and `GET /findings/{id}`: the page Alerts and findings
+  (`pkg/plugin/alerts.go`). `403 not-a-member` for a visitor or somebody who is no member;
+  `404` for the list means an API from before the page;
 - `GET /connections`: what Telopi AI may look at, for visitors too.
 
 `POST /ask` also takes and returns `chat`, the conversation an answer is kept in.

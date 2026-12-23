@@ -13,7 +13,8 @@ import (
 )
 
 // App is the plugin instance. Its resource routes are POST /ask, a person's own
-// conversations (/chats) and what Telopi AI may look at (GET /connections).
+// conversations (/chats), what Telopi AI may look at (GET /connections) and the alerts with
+// what it found about each (GET /alerts, GET /findings/{finding}).
 type App struct {
 	backend.CallResourceHandler
 }
@@ -57,6 +58,8 @@ func routes(askURL, tokenPath string) *http.ServeMux {
 	mux.HandleFunc("GET /chats/{chat}", history.Open)
 	mux.HandleFunc("DELETE /chats/{chat}", history.Delete)
 	mux.HandleFunc("GET /connections", history.Connections)
+	mux.HandleFunc("GET /alerts", history.Alerts)
+	mux.HandleFunc("GET /findings/{finding}", history.Finding)
 	return mux
 }
 

@@ -193,7 +193,7 @@ func chatPath(w http.ResponseWriter, r *http.Request) (string, bool) {
 // call sends r's method to the API's path and decodes a 200 into out. On anything
 // else it answers w with a reason of its own, never the API's text, and reports false:
 // 404 no-history (nobody's messages are kept here, or not this person's), 404
-// not-found (that conversation is gone), 429, 503 (no token, or AI not set up) or 502.
+// not-found (that conversation is gone), 403 not-a-member (of the organization), 429, 503 (no token, or AI not set up) or 502.
 func (h *History) call(w http.ResponseWriter, r *http.Request, path string, own bool, out any) bool {
 	w.Header().Set("Cache-Control", "no-store")
 	user := login(r)
@@ -254,6 +254,8 @@ func (h *History) call(w http.ResponseWriter, r *http.Request, path string, own 
 			reason = "no-history"
 		}
 		writeReason(w, http.StatusNotFound, reason)
+	case resp.StatusCode == http.StatusForbidden && reasonOf(raw) == "not-a-member":
+		writeReason(w, http.StatusForbidden, "not-a-member")
 	case resp.StatusCode == http.StatusTooManyRequests:
 		seconds, err := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After")))
 		if err != nil || seconds < 0 {
@@ -275,4 +277,13 @@ func (h *History) call(w http.ResponseWriter, r *http.Request, path string, own 
 		writeReason(w, http.StatusBadGateway, "assistant-failed")
 	}
 	return false
+}
+
+// reasonOf is the reason in an API error's body, empty when it gives none.
+func reasonOf(raw []byte) string {
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	_ = json.Unmarshal(raw, &body)
+	return body.Reason
 }
