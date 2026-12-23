@@ -254,7 +254,15 @@ func (h *History) call(w http.ResponseWriter, r *http.Request, path string, own 
 		}
 		writeRateLimited(w, min(seconds, 24*60*60))
 	case resp.StatusCode == http.StatusServiceUnavailable:
-		writeReason(w, http.StatusServiceUnavailable, "assistant-unavailable")
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		_ = json.Unmarshal(raw, &body)
+		reason := "assistant-unavailable"
+		if body.Reason == "assistant-not-configured" {
+			reason = body.Reason
+		}
+		writeReason(w, http.StatusServiceUnavailable, reason)
 	default:
 		log.DefaultLogger.Warn("Telopi history failed", "status", resp.StatusCode)
 		writeReason(w, http.StatusBadGateway, "assistant-failed")

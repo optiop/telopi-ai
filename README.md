@@ -79,8 +79,8 @@ When a person deletes a conversation while its answer is still on its way, the p
 deletes it once more after the answer came, because the API kept it then.
 `src/pages/Chat/deletions.ts` remembers that for as long as the browser tab is open.
 Where the history is gone with the page open (the person left the organization, or it was
-switched off), a conversation is "no longer here" and deleting it counts as done, as Telopi
-has dropped the messages. An API from before `GET /connections` makes "What it can see" say
+switched off), opening or deleting a conversation empties the chat, hides the button and says
+"You can no longer see your conversations here". An API from before `GET /connections` makes "What it can see" say
 it is not ready yet.
 
 On the Chat page, nothing can be sent while a question is in flight, and the

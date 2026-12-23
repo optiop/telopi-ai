@@ -353,6 +353,8 @@ function Composer({ text, setText, onSend, canSend, focusKey }: ComposerProps) {
   );
 }
 
+const noHistory = (err: unknown) => err instanceof HistoryError && err.problem === 'none';
+
 /** Deletes what the API kept of an answer whose conversation was deleted while it was on its way. */
 async function deleteIfUnwanted(chat: string, deletedSince: (chat: string) => Promise<boolean>) {
   if (!(await deletedSince(chat))) {
@@ -360,7 +362,10 @@ async function deleteIfUnwanted(chat: string, deletedSince: (chat: string) => Pr
   }
   try {
     await deleteConversation(chat);
-  } catch {
+  } catch (err) {
+    if (noHistory(err)) {
+      return;
+    }
     getAppEvents().publish({
       type: AppEvents.alertError.name,
       payload: ['We could not delete it', 'Please try again.'],
@@ -438,7 +443,9 @@ export function ChatView() {
       const wait =
         reply.retryAfter === 0
           ? MAX_COOLDOWN_SECONDS
-          : Math.max(COOLDOWN_SECONDS, Math.min(reply.retryAfter ?? 0, MAX_COOLDOWN_SECONDS));
+          : dayUsedUp(reply) // The answer says how long; a countdown would promise too much.
+            ? COOLDOWN_SECONDS
+            : Math.max(COOLDOWN_SECONDS, reply.retryAfter ?? 0);
       startCooldown(wait);
     });
   };
@@ -450,6 +457,18 @@ export function ChatView() {
     setOpening(undefined);
     setText('');
     setFocusKey((k) => k + 1);
+  };
+
+  // The person left the organization, or the history was switched off, with the page open. It
+  // does not say "deleted": from here nobody can tell whether Telopi still has the messages.
+  const historyGone = () => {
+    setPanel(undefined);
+    newChat();
+    history.load(); // Hides the button.
+    getAppEvents().publish({
+      type: AppEvents.alertWarning.name,
+      payload: ['You can no longer see your conversations here'],
+    });
   };
 
   const open = (conversation: Conversation) => {
@@ -481,8 +500,11 @@ export function ChatView() {
       },
       (err) => {
         if (chat.current === thisChat) {
-          // `none`: the person left the organization, or the history was switched off, with the page open.
-          const gone = err instanceof HistoryError && (err.problem === 'gone' || err.problem === 'none');
+          if (noHistory(err)) {
+            historyGone();
+            return;
+          }
+          const gone = err instanceof HistoryError && err.problem === 'gone';
           setOpening({ conversation, state: gone ? 'gone' : 'failed' });
         }
       }
@@ -510,8 +532,12 @@ export function ChatView() {
     deleting.current = true;
     try {
       await runDeletion(id, () => (id ? deleteConversation(id) : deleteAllConversations()));
-    } catch {
-      setPanel({ notice: 'not-deleted' });
+    } catch (err) {
+      if (noHistory(err)) {
+        historyGone();
+      } else {
+        setPanel({ notice: 'not-deleted' });
+      }
       return;
     } finally {
       deleting.current = false;
