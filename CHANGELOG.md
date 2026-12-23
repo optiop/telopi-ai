@@ -17,6 +17,14 @@ Earlier conversations, and what Telopi AI can see (PLT-354,
   many questions in a short time".
 - Both pages are in Grafana's menu under Telopi AI.
 
+Help for a new customer (PLT-379):
+
+- While nothing sends to a Grafana, the Chat page says under its question box how to
+  start: with a website, a server, a cluster or Docker. It changes by itself when the
+  first data arrives, and then says what Telopi found and what is broken.
+- After a day, or with "Hide this", it is the normal chat. A Grafana that already has
+  data never shows any of this, and nothing in it is changed.
+
 ## 0.5.0 (2026-12-21)
 
 Telopi AI writes real answers (PLT-346,

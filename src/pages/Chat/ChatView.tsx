@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { css, keyframes } from '@emotion/css';
+import { css, cx, keyframes } from '@emotion/css';
 import { AppEvents, GrafanaTheme2, locationUtil } from '@grafana/data';
 import { config, getAppEvents, getBackendSrv } from '@grafana/runtime';
 import { Alert, Button, ConfirmModal, Icon, TextArea, useStyles2 } from '@grafana/ui';
@@ -18,6 +18,8 @@ import {
   openConversation,
 } from '../../history';
 import { whenAlone } from '../../when';
+import { StartContent } from './start/StartContent';
+import { useStart } from './start/useStart';
 import { HistoryPanel, PanelNotice } from './HistoryPanel';
 import { runDeletion, watchDeletions } from './deletions';
 import { useConversations } from './useConversations';
@@ -405,6 +407,9 @@ export function ChatView() {
     );
   }, []);
 
+  // While nothing is connected yet, the page also says how to start (PLT-379).
+  const start = useStart(!turns.length && !opening);
+
   const scroller = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
 
@@ -679,10 +684,11 @@ export function ChatView() {
   }
 
   if (!turns.length) {
+    const startShown = start.view === 'nothing' || start.view === 'new';
     return (
       <div className={s.root}>
         {historyButton && <div className={s.topBar}>{historyButton}</div>}
-        <div className={s.empty}>
+        <div className={cx(s.empty, startShown && s.emptyWithStart)}>
           <Mark large />
           <h1 className={s.greeting}>How can I help you today?</h1>
           {aiOff && (
@@ -697,13 +703,24 @@ export function ChatView() {
             {composer}
             {note}
           </div>
-          <div className={s.chips} aria-label="Example questions" role="group">
-            {EXAMPLES.map((e) => (
-              <button key={e} type="button" className={s.chip} disabled={busy} onClick={() => send(e)}>
-                {e}
-              </button>
-            ))}
-          </div>
+          {startShown ? (
+            <div className={s.column}>
+              <StartContent start={start} aiOff={aiOff} busy={busy} onAsk={send} />
+            </div>
+          ) : (
+            // They keep their place while the page finds out whether they fit.
+            <div
+              className={cx(s.chips, start.view === 'checking' && s.chipsWaiting)}
+              aria-label="Example questions"
+              role="group"
+            >
+              {EXAMPLES.map((e) => (
+                <button key={e} type="button" className={s.chip} disabled={busy} onClick={() => send(e)}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {overlays}
       </div>
@@ -770,6 +787,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
     padding: theme.spacing(4, 0),
     minHeight: 480,
   }),
+  emptyWithStart: css({ justifyContent: 'flex-start', paddingBottom: theme.spacing(6) }),
+  chipsWaiting: css({ visibility: 'hidden' }),
   greeting: css({
     margin: 0,
     textAlign: 'center',
