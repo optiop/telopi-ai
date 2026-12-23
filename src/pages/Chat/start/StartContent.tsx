@@ -52,7 +52,7 @@ const internal = (path: string) => locationUtil.assureBaseUrl(path);
  * Who may connect a system and change settings in Telopi: owners and admins, who are the Admins
  * of their Grafana. Only what is offered here depends on it; Telopi checks it again.
  */
-function mayConnect(): boolean {
+export function mayConnect(): boolean {
   const user = config.bootData.user;
   return user.isGrafanaAdmin || user.orgRole === 'Admin';
 }

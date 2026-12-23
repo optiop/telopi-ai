@@ -26,6 +26,15 @@ Help for a new customer (PLT-379,
 - After a day, or with "Hide this", it is the normal chat. A Grafana that already has
   data never shows any of this, and nothing in it is changed.
 
+Connect your systems from Grafana (PLT-382):
+
+- **Connect**, a new page in the menu, shows how to connect a Linux server, a Kubernetes
+  cluster, Docker or one of the integrations, what is connected, and your ingest keys.
+- Making or changing a key opens a page at telopi.com to confirm it. A password is never
+  shown in Grafana.
+- It needs a platform release with Connect in Grafana switched on. Until then the page
+  says it is not ready and links to telopi.com.
+
 ## 0.5.0 (2026-12-21)
 
 Telopi AI writes real answers (PLT-346,

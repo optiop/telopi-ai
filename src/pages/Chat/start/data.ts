@@ -118,7 +118,7 @@ export async function readStage(now = Date.now()): Promise<Stage> {
   return !checks.length || failed(older) || failed(recent) ? 'unknown' : 'nothing';
 }
 
-interface Series {
+export interface Series {
   labels: Record<string, string>;
   values: unknown[];
 }
@@ -236,7 +236,8 @@ const numberOf = (series?: Series[]): number | undefined => {
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 };
 
-const ask = (uid: string, queries: Record<string, string>, now: number) =>
+/** Asks what is true now, each query by its name. */
+export const ask = (uid: string, queries: Record<string, string>, now: number) =>
   runQueries(
     Object.entries(queries).map(([refId, expr]) => ({
       refId,
