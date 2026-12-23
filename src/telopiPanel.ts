@@ -17,3 +17,17 @@ export function telopiPanelUrl(section: PanelSection = '', hostname?: string): s
   const base = telopiPanelBase(hostname);
   return section ? `${base}/${section}` : base;
 }
+
+/** Pages of the panel that only this app's own buttons lead to, not Telopi AI's answers. */
+export type PanelPage = 'uptime' | 'alerts' | 'tickets/new' | 'connect/linux' | 'connect/kubernetes' | 'connect/docker';
+
+export function telopiPanelPage(page: PanelPage, hostname?: string): string {
+  return `${telopiPanelBase(hostname)}/${page}`;
+}
+
+/** The public demo of the same environment; undefined in the demo itself. */
+export function demoUrl(hostname: string = window.location.hostname): string | undefined {
+  const stage = telopiPanelBase(hostname).startsWith('https://stage.');
+  const demo = stage ? 'play.stage.telopi.com' : 'play.telopi.com';
+  return hostname === demo ? undefined : `https://${demo}`;
+}

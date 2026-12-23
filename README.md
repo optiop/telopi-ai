@@ -24,9 +24,37 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
   keeps a history for this person: not when it is switched off
   (`ASSISTANT_HISTORY_DAYS` in optiop/gaas, ADR-0094), not for a visitor or an
   account made inside Grafana, and not in a Grafana without Telopi.
+  While the customer's Grafana is new, the start content stands under the question
+  box (below, "A new customer's Grafana").
 - **What it can see** (`/a/optiop-telopi-app/what-it-can-see`): what Telopi AI may
   look at and do in this Grafana, in the words Telopi's API gives. In a Grafana
   without Telopi it says "Not available".
+
+### A new customer's Grafana
+
+`src/pages/Chat/start/` (PLT-379; design: page "PLT-379 First ten minutes" in Figma)
+replaces the example questions of the empty chat until the Grafana has had data for a
+day:
+
+- **nothing connected**: how to start (the customer's website, a server, a cluster,
+  Docker, the demo). Editors and viewers read who can connect a system instead. After
+  "Show me how" the page waits for that system, and after 15 minutes without data it
+  names the two usual reasons;
+- **the first data is there**: what Telopi found, up to three broken things (an app that
+  keeps crashing with its last log line, an image that cannot be downloaded, a node that
+  is not ready, a full disk, a website that is down), as "Telopi found this just now",
+  and the way on. It only shows them: no alert or email is sent;
+- **data older than a day**, or "Hide this": the normal chat.
+
+`data.ts` finds this out in the browser, with the person's own rights, through the
+Mimir, Loki and Tempo data sources: it only reads. Telopi's own numbers (test signal,
+uptime checks, what Tempo works out from requests) do not count as the customer's data;
+the list must match `services/internal/ingest/ingest.go` in optiop/gaas. The broken
+things are those of Telopi's alerts (optiop/telopi-dashboards, `alerts/`) without the
+15 minutes an alert waits. When it cannot tell, it shows the normal chat.
+
+`memory.ts` keeps in the browser that a person is done with it, so a Grafana with data
+is asked once for each person and browser. Nothing is stored in Grafana.
 
 No page is `defaultNav` in `plugin.json`: Grafana leaves that one out of the menu.
 The app's bare path opens Chat (`App.tsx`).

@@ -64,8 +64,9 @@ afterEach(() => {
 });
 
 describe('ChatView', () => {
-  it('starts with a greeting and example questions', () => {
+  it('starts with a greeting and example questions', async () => {
     render(<ChatView />);
+    await settle();
     expect(screen.getByRole('heading', { name: 'How can I help you today?' })).toBeInTheDocument();
     expect(input()).toHaveAttribute('placeholder', 'Ask Telopi AI anything');
     const examples = within(screen.getByRole('group', { name: 'Example questions' }));
@@ -87,6 +88,7 @@ describe('ChatView', () => {
   it('asks an example question when its chip is clicked', async () => {
     fetch.mockReturnValue(answered('Look at Usage.'));
     render(<ChatView />);
+    await settle();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: EXAMPLES[0] }));
     });
