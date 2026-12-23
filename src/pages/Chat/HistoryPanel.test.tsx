@@ -414,6 +414,33 @@ describe('Earlier conversations', () => {
     }
   );
 
+  it.each(['History', 'Try again'])('says so when %s finds no history any more, and keeps the chat', async (button) => {
+    await open();
+    await click(/^Why was the checkout slow/);
+    if (button === 'Try again') {
+      handle = (method, path) => (path === '/chats' ? fail(502, 'assistant-failed') : server(method, path));
+      await click('History');
+    }
+    handle = (method, path) => (path.startsWith('/chats') ? fail(404, 'no-history') : server(method, path));
+    await click(button);
+    expect(publish.mock.calls.map(([event]) => event.payload[0])).toEqual([
+      'You can no longer see your conversations here',
+    ]);
+    noPanel();
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/checkout slow/)[0]).toBeVisible();
+  });
+
+  it('does not say deleted when the API has no such route', async () => {
+    await open();
+    handle = (method, path) => (method === 'DELETE' ? fail(404, 'not-found') : server(method, path));
+    await click('Delete “Is my website up?”');
+    await click('Delete');
+    expect(panel().queryByText('Conversation deleted')).not.toBeInTheDocument();
+    expect(panel().getByText('We could not delete it')).toBeVisible();
+    expect(panel().getByText('Is my website up?')).toBeVisible();
+  });
+
   it('offers to try again when one could not be opened', async () => {
     await open();
     handle = (method, path) => (path.startsWith('/chats/') ? fail(502, 'assistant-failed') : server(method, path));

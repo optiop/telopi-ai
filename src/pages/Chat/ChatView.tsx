@@ -462,9 +462,14 @@ export function ChatView() {
   // The person left the organization, or the history was switched off, with the page open. It
   // does not say "deleted": from here nobody can tell whether Telopi still has the messages.
   const historyGone = () => {
-    setPanel(undefined);
     newChat();
     history.load(); // Hides the button.
+    sayHistoryGone();
+  };
+
+  const sayHistoryGone = () => {
+    setPanel(undefined);
+    setFocusKey((k) => k + 1);
     getAppEvents().publish({
       type: AppEvents.alertWarning.name,
       payload: ['You can no longer see your conversations here'],
@@ -511,9 +516,16 @@ export function ChatView() {
     );
   };
 
+  // The chat on the page stays: the person only wanted to see the list.
+  const loadPanel = async (load: () => Promise<boolean>) => {
+    if (await load()) {
+      sayHistoryGone();
+    }
+  };
+
   const showHistory = () => {
     setPanel({});
-    history.load();
+    loadPanel(history.load);
   };
 
   const closePanel = () => {
@@ -606,7 +618,7 @@ export function ChatView() {
           openId={chatId}
           notice={panel.notice}
           onClose={closePanel}
-          onRetry={history.retry}
+          onRetry={() => loadPanel(history.retry)}
           onOpen={open}
           onDelete={setToDelete}
           onDeleteAll={() => setToDelete('all')}

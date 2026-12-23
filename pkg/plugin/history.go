@@ -241,6 +241,13 @@ func (h *History) call(w http.ResponseWriter, r *http.Request, path string, own 
 			Reason string `json:"reason"`
 		}
 		_ = json.Unmarshal(raw, &body)
+		// The API answers 204 when there was nothing to delete, so any other 404 is an API or
+		// a proxy without the route: the messages may still be stored.
+		if r.Method == http.MethodDelete && body.Reason != "no-history" {
+			log.DefaultLogger.Warn("Telopi history could not delete", "status", resp.StatusCode)
+			writeReason(w, http.StatusBadGateway, "assistant-failed")
+			return false
+		}
 		reason := "not-found"
 		// An API from before the history has no such route: no history either.
 		if body.Reason == "no-history" || path == "/chats" {

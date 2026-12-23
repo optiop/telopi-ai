@@ -12,19 +12,21 @@ export function useConversations() {
   // Only the newest answer counts, so a slow old one cannot bring a deleted conversation back.
   const asked = useRef(0);
 
-  const load = useCallback(() => {
+  /** Resolves to true when Telopi says there is no history here. */
+  const load = useCallback((): Promise<boolean> => {
     const mine = ++asked.current;
-    listConversations().then(
+    return listConversations().then(
       (found) => {
         if (mine === asked.current) {
           setAvailable(true);
           setFailed(false);
           setData(found);
         }
+        return false;
       },
       (err) => {
         if (mine !== asked.current) {
-          return;
+          return false;
         }
         const problem = err instanceof HistoryError ? err.problem : 'failed';
         // An outage tells nothing about whether there is a history, so the button stays as it
@@ -33,16 +35,19 @@ export function useConversations() {
           setAvailable(false);
         }
         setFailed(true);
+        return problem !== 'failed';
       }
     );
   }, []);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   /** Shows the loading state again, then loads. */
   const retry = useCallback(() => {
     setFailed(false);
     setData(undefined);
-    load();
+    return load();
   }, [load]);
 
   /** Takes a deleted conversation off the list at once, or all of them. */

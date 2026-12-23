@@ -113,15 +113,9 @@ export async function openConversation(id: string): Promise<EarlierQuestion[]> {
   }));
 }
 
+/** The API also says yes when it was deleted before, so any error means it may still be there. */
 export async function deleteConversation(id: string): Promise<void> {
-  try {
-    await call('DELETE', `/chats/${encodeURIComponent(id)}`);
-  } catch (err) {
-    // Already deleted is what was asked for.
-    if (!(err instanceof HistoryError && err.problem === 'gone')) {
-      throw err;
-    }
-  }
+  await call('DELETE', `/chats/${encodeURIComponent(id)}`);
 }
 
 export async function deleteAllConversations(): Promise<void> {

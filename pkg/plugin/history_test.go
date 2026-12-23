@@ -154,6 +154,26 @@ func TestHistoryAnswersWithItsOwnReasons(t *testing.T) {
 	}
 }
 
+func TestDeletedOnlyWhenTheAPISaysSo(t *testing.T) {
+	for _, tt := range []struct {
+		body   string
+		want   int
+		reason string
+	}{
+		{"404 page not found", 502, "assistant-failed"},
+		{`{"reason":"not-found"}`, 502, "assistant-failed"},
+		{`{"reason":"no-history"}`, 404, "no-history"},
+	} {
+		for _, path := range []string{"/chats", "/chats/" + aChat} {
+			h, _ := historyAPI(t, 404, tt.body, nil)
+			rec := request(h, http.MethodDelete, path, "ada@acme.example")
+			if rec.Code != tt.want || !strings.Contains(rec.Body.String(), `"`+tt.reason+`"`) {
+				t.Errorf("DELETE %s, API says %s: %d %s", path, tt.body, rec.Code, rec.Body)
+			}
+		}
+	}
+}
+
 func TestConnectionsAreToldToVisitorsToo(t *testing.T) {
 	h, got := historyAPI(t, 200, `{"connections":[
 		{"id":"grafana","name":"Grafana","description":"Yours.","status":"on","access":"read","tools":[{"name":"x","does":"Read log lines"},{"name":"y","does":""}]},
