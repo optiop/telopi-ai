@@ -2,7 +2,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NEVER, of, throwError } from 'rxjs';
 import { ChatView } from '../ChatView';
-import { FIRST_LOOK, LOOK_EVERY } from './useStart';
+import { FIRST_LOOK, LOOK_AGAIN_EVERY, LOOK_EVERY } from './useStart';
 import { SILENT_AFTER, STILL_LOOKING } from './StartContent';
 import { NEW_FOR } from './data';
 
@@ -366,13 +366,28 @@ describe('the first data', () => {
     expect(screen.getByText('And 2 more.')).toBeInTheDocument();
   });
 
-  it('shows the chat when no question about the data is answered', async () => {
+  it('says that data is there when the look at it failed, and nothing more', async () => {
     broken = true;
     await open();
-    expect(examples()).toBeVisible();
+    expect(title('Your first data is here')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('We could not look for new data just now');
     broken = false;
-    await pass(LOOK_EVERY);
+    await pass(LOOK_AGAIN_EVERY);
     expect(title('Your data is here, and we found nothing broken')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [CLUSTER, 'apps that keep crashing, nodes that are not ready and full disks.'],
+    [{ machines: [[{}, 2]] as Row[] }, 'full disks.'],
+    [
+      { machines: [[{}, 2]] as Row[], sites: [[{ instance: 'www.example.com' }, 1]] as Row[] },
+      'full disks and websites that are down.',
+    ],
+  ])('names only what it could look for', async (data, things) => {
+    answers = data;
+    await open();
+    expect(screen.getByText(new RegExp(`We looked for ${things}$`))).toBeInTheDocument();
   });
 
   it('keeps two environments apart', async () => {

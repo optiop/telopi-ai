@@ -8,7 +8,7 @@ import { exploreUrl } from '../../../explore';
 import { PanelPage, demoUrl, telopiPanelPage, telopiPanelUrl } from '../../../telopiPanel';
 import { Fact, Problem, Site } from './data';
 import { System } from './memory';
-import { Start } from './useStart';
+import { Found, Start } from './useStart';
 
 /** After this long without data the page names the usual reasons. */
 export const SILENT_AFTER = 15 * 60 * 1000;
@@ -340,12 +340,23 @@ function headline(problems: number, complete: boolean, known: boolean): string {
   return complete ? 'Your data is here, and we found nothing broken' : 'Your data is here';
 }
 
+/** Shown when data is there and the first look at it failed. */
+const NOTHING_FOUND: Found = { facts: [], problems: [], sites: [], runs: 'other', complete: false };
+
+/** What was looked for, of what can be there: nobody without a cluster reads about its nodes. */
+function lookedFor({ runs, sites }: Found): string {
+  const things = [
+    ...(runs === 'kubernetes' ? ['apps that keep crashing', 'nodes that are not ready'] : []),
+    'full disks',
+    ...(sites.length ? ['websites that are down'] : []),
+  ];
+  const last = things.pop();
+  return ` We looked for ${things.length ? `${things.join(', ')} and ${last}` : last}.`;
+}
+
 function Arrived({ start, aiOff, busy, onAsk }: Props) {
   const s = useStyles2(getStyles);
-  const { found, dashboards } = start;
-  if (!found) {
-    return null;
-  }
+  const { found = NOTHING_FOUND, dashboards } = start;
   const { problems, facts, runs, environment } = found;
   const known = runs !== 'other';
   const looking = !known && !problems.length && start.now - (start.arrivedAt ?? start.now) < STILL_LOOKING;
@@ -364,9 +375,7 @@ function Arrived({ start, aiOff, busy, onAsk }: Props) {
           looking
             ? 'Telopi is looking at what runs there. This takes a minute or two, and the page changes by itself.'
             : `This is what Telopi found${environment ? ` in “${environment}”` : ''} so far.${
-                known && found.complete && !problems.length
-                  ? ' We looked for apps that keep crashing, nodes that are not ready, full disks and websites that are down.'
-                  : ''
+                known && found.complete && !problems.length ? lookedFor(found) : ''
               }`
         }
       />

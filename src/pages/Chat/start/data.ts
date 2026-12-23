@@ -347,7 +347,7 @@ export async function readFindings(now = Date.now()): Promise<Findings> {
       id: `disk/${s.labels.cluster}/${s.labels.instance}/${s.labels.mountpoint}`,
       title: `A disk of “${s.labels.instance}”${inside(s)} is almost full`,
       text: `“${s.labels.mountpoint}” is ${Math.floor(numberOf([s]) ?? 90)}% full.`,
-      question: `Why is the disk “${s.labels.mountpoint}” of the server “${s.labels.instance}” almost full?`,
+      question: `Why is the disk “${s.labels.mountpoint}” of the server “${s.labels.instance}”${inside(s)} almost full?`,
       dashboard: 'telopi-node-exporter',
     });
   }

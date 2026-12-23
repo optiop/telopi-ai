@@ -55,7 +55,7 @@ export function useStart(active: boolean): Start {
   const [memory, setMemory] = useState<Memory>(recall);
   const [view, setView] = useState<StartView>(memory.done ? 'chat' : 'checking');
   const [sites, setSites] = useState<Site[]>([]);
-  const [sitesKnown, setSitesKnown] = useState(true);
+  const [sitesKnown, setSitesKnown] = useState(false);
   const [found, setFound] = useState<Found>();
   const [dashboards, setDashboards] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
@@ -89,13 +89,16 @@ export function useStart(active: boolean): Start {
       let stage = read;
       if (stage === 'arrived') {
         // Somebody who saw the start content or waits knows that it is new; anybody else gets the chat.
-        stage = shown.current || latest.current.waiting ? 'new' : 'unknown';
+        stage = shown.current || latest.current.waiting || latest.current.arrivedAt ? 'new' : 'unknown';
       }
       const details =
         stage === 'nothing'
           ? { sites: checked }
           : stage === 'new'
-            ? { found: await find(at), dashboards: await readDashboards(DASHBOARDS).catch(() => ({})) }
+            ? {
+                found: await find(at).catch(() => undefined),
+                dashboards: await readDashboards(DASHBOARDS).catch(() => ({})),
+              }
             : {};
       if (!live || latest.current.done) {
         return 0;
@@ -122,13 +125,14 @@ export function useStart(active: boolean): Start {
           if (details.sites) {
             setSites(details.sites);
           }
-          setSitesKnown(Boolean(details.sites));
+          setSitesKnown((known) => known || Boolean(details.sites));
           setView('nothing');
           return LOOK_EVERY;
         case 'new':
-          setFailed(false);
+          // Data is there, also when the look at what it says failed: then the page keeps what it found before.
+          setFailed(!details.found);
           shown.current = true;
-          setFound(details.found);
+          setFound((before) => details.found ?? before);
           setDashboards(details.dashboards ?? {});
           if (!latest.current.arrivedAt) {
             update({ arrivedAt: at });
