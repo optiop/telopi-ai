@@ -44,7 +44,7 @@ export function IngestKeys() {
               {data.items.length > 0 ? (
                 <ul className={`${s.box} ${s.plain}`}>
                   {data.items.map((key) => (
-                    <KeyRow key={key.id} item={key} link={link} may={may} />
+                    <KeyRow key={key.id} item={key} link={link} may={may} full={data.items.length >= data.limit} />
                   ))}
                 </ul>
               ) : (
@@ -99,7 +99,8 @@ function NewKey({ link, onCancel }: { link: KeyLink; onCancel: () => void }) {
   );
 }
 
-function KeyRow({ item: key, link, may }: { item: Key; link: KeyLink; may: boolean }) {
+/** `full`: there can be no more keys, and replacing one makes a new one. */
+function KeyRow({ item: key, link, may, full }: { item: Key; link: KeyLink; may: boolean; full: boolean }) {
   const s = useStyles2(getStyles);
   const off = key.status === 'disabled';
   const button = { link, about: key.name, disabled: !key.applied };
@@ -122,7 +123,7 @@ function KeyRow({ item: key, link, may }: { item: Key; link: KeyLink; may: boole
       )}
       {may && (
         <div className={s.buttons}>
-          {key.status === 'active' && (
+          {key.status === 'active' && !full && (
             <TelopiButton {...button} request={{ action: 'key_replace', key: key.id }}>
               Replace
             </TelopiButton>

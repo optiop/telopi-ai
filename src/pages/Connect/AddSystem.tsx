@@ -226,7 +226,9 @@ function Waiting({ name }: { name: string }) {
   if (connected.data && !before) {
     setBefore(new Set(connected.data.map((system) => system.id)));
   }
-  const arrived: System[] = connected.data?.filter((x) => x.name === name || (before && !before.has(x.id))) ?? [];
+  const arrived: System[] = connected.data?.filter((x) => before && !before.has(x.id)) ?? [];
+  // Not news: it was there before the person began, for example a cluster of the same name.
+  const known = connected.data?.find((x) => x.name === name);
   return (
     <div role="status">
       {arrived.length > 0 ? (
@@ -239,6 +241,8 @@ function Waiting({ name }: { name: string }) {
             See what is connected
           </a>
         </>
+      ) : known ? (
+        <State on>{known.name} already sends data. Nothing new has arrived yet</State>
       ) : (
         <State on={false} icon="clock-nine">
           {connected.problem ? 'We could not look for new data just now' : 'Nothing new has arrived yet'}

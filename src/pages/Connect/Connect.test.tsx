@@ -196,6 +196,13 @@ describe('Add a system', () => {
     expect(screen.getByText('Data arrives from ip-10-0-0-7')).toBeVisible();
   });
 
+  it('does not take a cluster of the same name for the new one', async () => {
+    clusters = [['production', 3]];
+    await show('/kubernetes');
+    expect(screen.getByText('production already sends data. Nothing new has arrived yet')).toBeVisible();
+    expect(screen.queryByText(/^Data arrives/)).not.toBeInTheDocument();
+  });
+
   it('closes the tab and says so when there is no link', async () => {
     api.links = { reason: 'rate-limited' };
     await show('/linux');
@@ -297,6 +304,8 @@ describe('Ingest keys', () => {
     await show('/keys');
     expect(screen.getByText(/You have 2 keys, and there can be no more/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Make a key' })).not.toBeInTheDocument();
+    // To replace a key is to make one more.
+    expect(buttons('web-1')).toEqual(['Switch off']);
   });
 });
 
@@ -337,6 +346,17 @@ describe('Integrations', () => {
     await pass(CHECK_EVERY);
     expect(screen.getByText('Data arrives')).toBeVisible();
   });
+});
+
+it('says so when the keys cannot be read, and tries again', async () => {
+  const keys = api.keys;
+  api.keys = { reason: 'failed' };
+  await show('/integrations/postgresql');
+  expect(screen.getByText(/We could not read your keys/)).toBeVisible();
+  expect(screen.queryByText(/once you have a key/)).not.toBeInTheDocument();
+  api.keys = keys;
+  await click('Try again');
+  expect(screen.getByText('It sends with your key web-1.')).toBeVisible();
 });
 
 describe('when Connect cannot be used', () => {

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, ClipboardButton, Combobox, Field, Icon, Input, useStyles2 } from '@grafana/ui';
+import { Alert, Button, ClipboardButton, Combobox, Field, Icon, Input, useStyles2 } from '@grafana/ui';
 import { Integration, Keys, listIntegrations, listKeys } from '../../connect';
 import { telopiPanelPage } from '../../telopiPanel';
-import { useKeyLink, useLoaded } from './hooks';
+import { Loaded, useKeyLink, useLoaded } from './hooks';
 import {
   Back,
   Head,
@@ -151,7 +151,7 @@ export function IntegrationSteps({ id }: { id: string }) {
         {(items) => {
           const item = items.find((i) => i.id === id && !i.atTelopi);
           return item ? (
-            <IntegrationPage item={item} keys={keys.data} />
+            <IntegrationPage item={item} keys={keys} />
           ) : (
             <Head title="There is no such integration" text="It may have a new name. Look for it in the list." />
           );
@@ -161,9 +161,10 @@ export function IntegrationSteps({ id }: { id: string }) {
   );
 }
 
-function IntegrationPage({ item, keys }: { item: Integration; keys?: Keys }) {
+function IntegrationPage({ item, keys: read }: { item: Integration; keys: Loaded<Keys> }) {
   const s = useStyles2(getStyles);
   const link = useKeyLink();
+  const keys = read.data;
   const usable = (keys?.items ?? [])
     .filter((k) => k.status === 'active')
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -215,6 +216,15 @@ function IntegrationPage({ item, keys }: { item: Integration; keys?: Keys }) {
           <LinkProblem link={link} />
         </Step>
         <Step n={2} title="Add this to Alloy’s configuration" text="It holds no password.">
+          {keyed && !keys && read.problem && (
+            <p>
+              We could not read your keys, so the username is not filled in.{' '}
+              <Button variant="secondary" size="sm" icon="sync" onClick={read.reload}>
+                Try again
+              </Button>
+            </p>
+          )}
+          {keyed && usable.length === 1 && <p>It sends with your key {key.name}.</p>}
           {keyed && usable.length > 1 && (
             <Field className={s.field} label="The key it sends with">
               <Combobox
@@ -232,7 +242,7 @@ function IntegrationPage({ item, keys }: { item: Integration; keys?: Keys }) {
                 {keyed && !key && (
                   <>
                     <dt>{'${USERNAME}'}</dt>
-                    <dd>The username of your ingest key. It is filled in here once you have a key.</dd>
+                    <dd>The username of your ingest key.{keys && ' It is filled in here once you have a key.'}</dd>
                   </>
                 )}
                 {item.settings.map((x) => (
@@ -246,7 +256,7 @@ function IntegrationPage({ item, keys }: { item: Integration; keys?: Keys }) {
               </dl>
             </>
           )}
-          <pre className={s.code} tabIndex={0} aria-label="Alloy’s configuration">
+          <pre className={s.code} role="region" tabIndex={0} aria-label="Alloy’s configuration">
             {code}
           </pre>
           <ClipboardButton icon="copy" variant="secondary" getText={() => code}>
