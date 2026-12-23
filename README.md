@@ -31,6 +31,22 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
 - **What it can see** (`/a/optiop-telopi-app/what-it-can-see`): what Telopi AI may
   look at and do in this Grafana, in the words Telopi's API gives. In a Grafana
   without Telopi it says "Not available".
+- **Connect** (`/a/optiop-telopi-app/connect`): how to send data here (below).
+
+### Connect
+
+`src/pages/Connect/` (PLT-382, ADR-0101 in optiop/gaas; design: page "PLT-382" in Figma)
+has three tabs: **Add a system** (a Linux server, a Kubernetes cluster, Docker, and what is
+connected), **Integrations** and **Ingest keys**. The page at Telopi sends people back to
+`/a/optiop-telopi-app/connect`, so that path must stay.
+
+It shows what Telopi's API gives and changes nothing itself. A button that makes,
+replaces, switches off, switches on or deletes a key asks the API for a link and opens it
+in a new tab: a page at telopi.com where the person signs in and confirms. The password,
+and the command with it, are shown only there. Which buttons a person sees follows their
+role in Grafana; whether they may is decided at Telopi. "Connected", and "Data arrives" on
+the steps, are read from Mimir in the browser with the person's own rights. Where the API
+has Connect switched off, the page says so and links to Connect at Telopi.
 
 ### Alerts and findings
 
@@ -113,6 +129,10 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
 
 `pkg/plugin/history.go` serves the rest, from the same API with the same token:
 
+- `GET /connect/platforms`, `/connect/integrations`, `/connect/keys` and
+  `POST /connect/links`: what the page Connect shows, and a link to the page at Telopi
+  that asks for a confirmation. Only an address at telopi.com is passed on
+  (`pkg/plugin/connect.go`);
 - `GET /chats` (`{chats, days}`), `DELETE /chats`, `GET /chats/{id}` and
   `DELETE /chats/{id}`: the person's own conversations. Who is asking is the login
   Grafana gives the backend, sent as `X-Telopi-User`; nothing the browser sends can

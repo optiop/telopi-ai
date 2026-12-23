@@ -26,9 +26,8 @@ export type PanelPage =
   | `investigations/${string}`
   | 'usage'
   | 'tickets/new'
-  | 'connect/linux'
-  | 'connect/kubernetes'
-  | 'connect/docker';
+  | 'integrations'
+  | `integrations/${string}`;
 
 export function telopiPanelPage(page: PanelPage, hostname?: string): string {
   return `${telopiPanelBase(hostname)}/${page}`;

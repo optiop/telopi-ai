@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (unreleased)
 
 Alerts with what Telopi AI found (PLT-318):
 
@@ -8,8 +8,21 @@ Alerts with what Telopi AI found (PLT-318):
   what Telopi AI found out about each, or why it did not look. One alert opens with the whole
   finding: the likely cause, how sure it is, what it saw and what to do.
 - The page only reads. Opening it starts no investigation and takes no AI units.
-- It needs a platform release with optiop/gaas#1451. Give a Grafana this version only after
-  that: until then the page says it is not ready.
+- It needs a platform release with optiop/gaas#1451, and what 0.7.0 needs. Give a Grafana this
+  version only after both: until then the pages say they are not ready.
+
+## 0.7.0 (unreleased)
+
+Connect your systems from Grafana (PLT-382):
+
+- **Connect**, a new page in the menu, shows how to connect a Linux server, a Kubernetes
+  cluster, Docker or one of the integrations, what is connected, and your ingest keys.
+- The start of an empty chat leads there, no longer to telopi.com.
+- Making or changing a key opens a page at telopi.com to confirm it. A password is never
+  shown in Grafana.
+- It needs a platform release with Connect in Grafana switched on (`CONNECT_IN_GRAFANA` in
+  optiop/gaas). Give a Grafana this version only after that: the menu entry comes with the
+  version, and until the switch is on the page says it is not ready.
 
 ## 0.6.0 (2026-12-23)
 

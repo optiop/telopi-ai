@@ -7,6 +7,7 @@ import { prefixRoute } from '../../utils/utils.routing';
 import { MOVED_TO_USAGE, OLD_ROUTES, ROUTES, USAGE_URL } from '../../constants';
 import { AlertsPage } from '../../pages/Alerts/AlertsPage';
 import { chatPage } from '../../pages/Chat/chatPage';
+import { ConnectPage } from '../../pages/Connect/ConnectPage';
 import { whatItCanSeePage } from '../../pages/WhatItCanSee/whatItCanSeePage';
 
 function getSceneApp() {
@@ -44,10 +45,13 @@ export function AppRoutes() {
   );
 }
 
-/** Alerts stands before the routes: Grafana may give it a route of its own, and then paths below are cut off. */
+/** These two stand before the routes: Grafana may give them a route of their own, and then paths below are cut off. */
 export function AppPages() {
   const { pathname } = useLocation();
-  return matchPath(`${prefixRoute(ROUTES.Alerts)}/*`, pathname) ? <AlertsPage /> : <AppRoutes />;
+  if (matchPath(`${prefixRoute(ROUTES.Alerts)}/*`, pathname)) {
+    return <AlertsPage />;
+  }
+  return matchPath(`${prefixRoute(ROUTES.Connect)}/*`, pathname) ? <ConnectPage /> : <AppRoutes />;
 }
 
 function App(props: AppRootProps) {

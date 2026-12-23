@@ -10,6 +10,7 @@ jest.mock('@grafana/scenes', () => ({
 }));
 jest.mock('../../pages/Alerts/AlertsPage', () => ({ AlertsPage: () => <div>alerts</div> }));
 jest.mock('../../pages/Chat/chatPage', () => ({ chatPage: {} }));
+jest.mock('../../pages/Connect/ConnectPage', () => ({ ConnectPage: () => <div>connect</div> }));
 jest.mock('../../pages/WhatItCanSee/whatItCanSeePage', () => ({ whatItCanSeePage: {} }));
 
 function Where() {
@@ -54,4 +55,21 @@ describe('AppPages', () => {
       unmount();
     }
   });
+
+  it.each(['', '/keys', '/integrations/mysql'])(
+    'shows Connect%s, also where Grafana gives it its own route',
+    (rest) => {
+      for (const route of ['/a/optiop-telopi-app/*', '/a/optiop-telopi-app/connect/*']) {
+        const { unmount } = render(
+          <MemoryRouter initialEntries={[`/a/optiop-telopi-app/connect${rest}`]}>
+            <Routes>
+              <Route path={route} element={<AppPages />} />
+            </Routes>
+          </MemoryRouter>
+        );
+        expect(screen.getByText('connect')).toBeVisible();
+        unmount();
+      }
+    }
+  );
 });
