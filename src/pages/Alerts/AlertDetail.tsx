@@ -145,8 +145,9 @@ function Outcome({ alert, list }: { alert: TenantAlert; list: TenantAlerts }) {
         )
       ) : undefined;
     return (
-      <Say icon="history" title="Telopi AI did not look again" action={see}>
-        It looked at the same alert in the 6 hours before this one.
+      <Say icon="history" title={NOT_LOOKED} action={see}>
+        It looked at an alert of the same rule in the 6 hours before this one. The cause can be the same, but it may be
+        about another service.
       </Say>
     );
   }

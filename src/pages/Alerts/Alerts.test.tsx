@@ -96,7 +96,10 @@ describe('the list', () => {
     [{ finding: finding({ status: 'running', cause: '' }) }, 'Telopi AI is still looking.'],
     [{ finding: finding({ status: 'failed', cause: '' }) }, 'Telopi AI could not finish.'],
     [{ finding: finding({ status: 'gone', cause: '' }) }, 'What Telopi AI found is no longer kept.'],
-    [{ not_investigated: 'recent', finding: finding() }, /^Not looked at again/],
+    [
+      { not_investigated: 'recent', finding: finding() },
+      'Not looked at: Telopi AI looked at an alert of the same rule in the 6 hours before.',
+    ],
     [{ not_investigated: 'under_way', finding: finding() }, 'About another alert of the same rule: The pool is full.'],
     [{ not_investigated: 'under_way' }, 'Not looked at: somebody was asking Telopi AI about it.'],
     [{ not_investigated: 'ai_units' }, 'Not looked at: your AI units were used up.'],
@@ -207,11 +210,12 @@ describe('one alert', () => {
     expect(screen.getByText('The pool is full.')).toBeVisible();
   });
 
-  it('leads from an alert it did not look at again to the one it did', async () => {
+  it('leads from an alert it did not look at to the one of the same rule it did', async () => {
     const first = { fingerprint: 'cd', starts_at: '2026-12-23T08:00:00Z', finding: finding() };
     backend([alert({ not_investigated: 'recent', finding: finding() }), alert(first)]);
     await show(`/${KEY}`);
-    expect(screen.getByText('Telopi AI did not look again')).toBeVisible();
+    expect(screen.getByText('Telopi AI did not look at this alert')).toBeVisible();
+    expect(screen.getByText(/an alert of the same rule.*may be about another service/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'See what it found then' })).toHaveAttribute(
       'href',
       `${BASE}/cd-${Date.parse('2026-12-23T08:00:00Z') / 1000}`

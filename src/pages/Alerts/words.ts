@@ -32,7 +32,11 @@ export const standsIn = (alert: TenantAlert) => alert.notInvestigated === 'under
 export function inShort(alert: TenantAlert): { tone: Tone; text: string } {
   const { finding: f, notInvestigated } = alert;
   if (notInvestigated === 'recent') {
-    return { tone: 'none', text: 'Not looked at again: Telopi AI looked at the same alert in the 6 hours before.' };
+    // Skipped by its rule: what was looked at may be about another service.
+    return {
+      tone: 'none',
+      text: 'Not looked at: Telopi AI looked at an alert of the same rule in the 6 hours before.',
+    };
   }
   if (underWay(f)) {
     return { tone: 'busy', text: 'Telopi AI is still looking.' };
