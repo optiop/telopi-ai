@@ -19,7 +19,7 @@ export function telopiPanelUrl(section: PanelSection = '', hostname?: string): s
 }
 
 /** Pages of the panel that only this app's own buttons lead to, not Telopi AI's answers. */
-export type PanelPage = 'uptime' | 'alerts' | 'tickets/new' | 'connect/linux' | 'connect/kubernetes' | 'connect/docker';
+export type PanelPage = 'uptime' | 'alerts' | 'tickets/new' | 'integrations' | `integrations/${string}`;
 
 export function telopiPanelPage(page: PanelPage, hostname?: string): string {
   return `${telopiPanelBase(hostname)}/${page}`;
