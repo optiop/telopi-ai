@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-23)
 
 Earlier conversations, and what Telopi AI can see (PLT-354,
 [#17](https://github.com/optiop/telopi-ai/pull/17)).
@@ -17,7 +17,8 @@ Earlier conversations, and what Telopi AI can see (PLT-354,
   many questions in a short time".
 - Both pages are in Grafana's menu under Telopi AI.
 
-Help for a new customer (PLT-379):
+Help for a new customer (PLT-379,
+[#18](https://github.com/optiop/telopi-ai/pull/18)):
 
 - While nothing sends to a Grafana, the Chat page says under its question box how to
   start: with a website, a server, a cluster or Docker. It changes by itself when the
