@@ -7,7 +7,12 @@
   "backend": true,
   "executable": "gpx_telopi_app",
   "info": {
-    "keywords": ["app", "telopi", "ai", "chat"],
+    "keywords": [
+      "app",
+      "telopi",
+      "ai",
+      "chat"
+    ],
     "description": "Telopi AI in your Grafana: ask questions in plain words and see where to go",
     "author": {
       "name": "Optiop"

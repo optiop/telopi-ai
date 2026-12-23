@@ -251,8 +251,17 @@ describe('Ingest keys', () => {
     expect(buttons('old-server')).toEqual(['Switch on', 'Delete']);
     expect(buttons('replaced')).toEqual(['Switch off']);
     expect(buttons('staff')).toEqual(['Delete']);
-    // No password and no username that a person could take for one.
-    expect(document.body).not.toHaveTextContent('c-example');
+  });
+
+  it('tells two keys of one name apart, by the username the page at Telopi shows', async () => {
+    (api.keys as { items: unknown[] }).items = [key('aaaaaa', 'web-1', { status: 'replaced' }), key('bbbbbb', 'web-1')];
+    await show('/keys');
+    const [old, next] = screen.getAllByText('web-1').map((name) => name.closest('li')!);
+    expect(old).toHaveTextContent('Username c-example-aaaaaa. Made 12 December 2026. Replaced');
+    expect(next).toHaveTextContent('Username c-example-bbbbbb. Made 12 December 2026');
+    fireEvent.click(within(old).getByRole('button', { name: /Switch off/ }));
+    await pass();
+    expect(links()).toEqual([{ action: 'key_disable', key: 'aaaaaa' }]);
   });
 
   it.each([
@@ -337,8 +346,14 @@ describe('Integrations', () => {
   it('shows how to add one, with the key’s username and no password, and changes when data arrives', async () => {
     await show('/integrations/postgresql');
     expect(screen.getByText('Nothing arrives yet')).toBeVisible();
-    expect(screen.getByLabelText('Alloy’s configuration')).toHaveTextContent('user = "c-example-aaaaaa"');
+    expect(screen.getByLabelText('Code for Alloy')).toHaveTextContent('user = "c-example-aaaaaa"');
     expect(screen.getByText('POSTGRESQL_DSN')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'The guide for PostgreSQL' })).toHaveAttribute(
+      'href',
+      'https://telopi.com/app/integrations/postgresql'
+    );
+    // Where the code goes is the guide's to say: Kafka's needs an Alloy of its own.
+    expect(document.body).not.toHaveTextContent(/restart|Alloy’s configuration/i);
     expect(screen.getByRole('link', { name: 'Open the dashboard' })).toHaveAttribute('href', '/d/telopi-postgresql');
     await click('Make a key at Telopi');
     expect(links()).toEqual([{ action: 'key_create', name: 'PostgreSQL' }]);

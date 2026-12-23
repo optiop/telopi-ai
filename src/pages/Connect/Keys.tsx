@@ -108,8 +108,10 @@ function KeyRow({ item: key, link, may, full }: { item: Key; link: KeyLink; may:
     <li className={s.row}>
       <div className={s.rowText}>
         <p className={s.strong}>{key.name}</p>
+        {/* Two keys can have one name; the page at Telopi asks about a key with its username. */}
         <p className={s.small}>
-          Made {dateTimeFormat(key.createdAt, { format: 'D MMMM YYYY' })}
+          Username <span translate="no">{key.username}</span>. Made{' '}
+          {dateTimeFormat(key.createdAt, { format: 'D MMMM YYYY' })}
           {key.status === 'replaced' && '. Replaced: switch it off when nothing sends with it any more'}
           {key.byStaff && '. Telopi switched it off: write to us to use it again'}
         </p>
