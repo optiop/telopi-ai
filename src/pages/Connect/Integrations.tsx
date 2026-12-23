@@ -3,6 +3,7 @@ import { Alert, Button, ClipboardButton, Combobox, Field, Icon, Input, useStyles
 import { Integration, Keys, listIntegrations, listKeys } from '../../connect';
 import { telopiPanelPage } from '../../telopiPanel';
 import { Loaded, useKeyLink, useLoaded } from './hooks';
+import { connectUrl } from '../Chat/start/StartContent';
 import {
   Back,
   Head,
@@ -14,7 +15,6 @@ import {
   Step,
   Steps,
   TelopiButton,
-  connectUrl,
   getStyles,
   internal,
   whyNoNewKey,

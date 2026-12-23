@@ -3,15 +3,11 @@ import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, IconName, locationUtil } from '@grafana/data';
 import { Alert, Button, ButtonVariant, Icon, LinkButton, Tab, TabsBar, useStyles2 } from '@grafana/ui';
 import { ConnectProblem, Keys, LinkRequest } from '../../connect';
-import { ROUTES } from '../../constants';
 import { telopiPanelUrl } from '../../telopiPanel';
-import { prefixRoute } from '../../utils/utils.routing';
-import { mayConnect } from '../Chat/start/StartContent';
+import { connectUrl, mayConnect } from '../Chat/start/StartContent';
 import { KeyLink, Loaded } from './hooks';
 
 export const internal = (path: string) => locationUtil.assureBaseUrl(path);
-/** An address inside Connect: `keys`, `linux` or `integrations/mysql`. */
-export const connectUrl = (path = '') => internal(prefixRoute(ROUTES.Connect) + (path && `/${path}`));
 
 export type TabId = 'add' | 'integrations' | 'keys';
 const TABS: Array<{ id: TabId; label: string; path: string }> = [

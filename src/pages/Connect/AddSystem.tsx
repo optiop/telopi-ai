@@ -5,6 +5,7 @@ import { Keys, Platform, clusterNameError, keyNameError, listKeys, listPlatforms
 import { telopiPanelUrl } from '../../telopiPanel';
 import { System, readConnected } from './connected';
 import { useKeyLink, useLoaded } from './hooks';
+import { connectUrl } from '../Chat/start/StartContent';
 import {
   Back,
   Head,
@@ -17,7 +18,6 @@ import {
   Step,
   Steps,
   TelopiButton,
-  connectUrl,
   getStyles,
   whyNoNewKey,
 } from './parts';

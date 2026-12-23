@@ -6,6 +6,7 @@ Connect your systems from Grafana (PLT-382):
 
 - **Connect**, a new page in the menu, shows how to connect a Linux server, a Kubernetes
   cluster, Docker or one of the integrations, what is connected, and your ingest keys.
+- The start of an empty chat leads there, no longer to telopi.com.
 - Making or changing a key opens a page at telopi.com to confirm it. A password is never
   shown in Grafana.
 - It needs a platform release with Connect in Grafana switched on (`CONNECT_IN_GRAFANA` in

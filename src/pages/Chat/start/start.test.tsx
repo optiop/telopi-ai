@@ -190,10 +190,9 @@ describe('nothing connected', () => {
       'href',
       'https://telopi.com/app/uptime'
     );
-    expect(screen.getByRole('link', { name: /Show me how.*A Kubernetes cluster/ })).toHaveAttribute(
-      'href',
-      'https://telopi.com/app/connect/kubernetes'
-    );
+    const steps = screen.getByRole('link', { name: /Show me how.*A Kubernetes cluster/ });
+    expect(steps).toHaveAttribute('href', '/a/optiop-telopi-app/connect/kubernetes');
+    expect(steps).toHaveAttribute('target', '_blank');
     expect(screen.getByRole('link', { name: /Open the demo/ })).toHaveAttribute('href', 'https://play.telopi.com/');
     expect(examples()).toBeNull();
   });
