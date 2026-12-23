@@ -7,7 +7,7 @@ import { Block, readAnswer } from './answer';
 import { Badge, PageLink, Say, StateBadge, alertsUrl, getStyles, rulesUrl } from './parts';
 import { Loading } from './Loading';
 import { useLoaded } from './useLoaded';
-import { about, duration, nextUnits } from './words';
+import { about, duration, nextUnits, standsIn } from './words';
 
 const SURE: Record<Confidence, ReactNode> = {
   high: <Badge tone="good">Quite sure</Badge>,
@@ -96,6 +96,13 @@ const GONE = (
 /** Reads the whole answer; the list has only the cause. */
 function Answer({ id }: { id: string }) {
   const { data, problem, reload } = useLoaded(useCallback(() => readFinding(id), [id]));
+  if (problem === 'not-a-member' || problem === 'not-set-up') {
+    return (
+      <Say icon="lock" title="You can no longer see this">
+        Only members of this organization in Telopi can. Ask an owner or admin.
+      </Say>
+    );
+  }
   if (data?.status === 'gone' || problem === 'gone') {
     return GONE;
   }
@@ -256,6 +263,12 @@ export function AlertDetail({ alert, list }: { alert: TenantAlert; list: TenantA
         ))}
       </dl>
       <div className={s.stack}>
+        {own && standsIn(alert) && (
+          <Say icon="info-circle" tone="info" title="This is about another alert of the same rule">
+            Telopi AI was already looking at that one when this alert fired, so it did not look again. The cause can be
+            the same, but it may be about another service.
+          </Say>
+        )}
         <Outcome alert={alert} list={list} />
         <div className={s.links}>
           {own && (

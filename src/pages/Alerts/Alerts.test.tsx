@@ -97,7 +97,7 @@ describe('the list', () => {
     [{ finding: finding({ status: 'failed', cause: '' }) }, 'Telopi AI could not finish.'],
     [{ finding: finding({ status: 'gone', cause: '' }) }, 'What Telopi AI found is no longer kept.'],
     [{ not_investigated: 'recent', finding: finding() }, /^Not looked at again/],
-    [{ not_investigated: 'under_way', finding: finding() }, 'The pool is full.'],
+    [{ not_investigated: 'under_way', finding: finding() }, 'About another alert of the same rule: The pool is full.'],
     [{ not_investigated: 'under_way' }, 'Not looked at: somebody was asking Telopi AI about it.'],
     [{ not_investigated: 'ai_units' }, 'Not looked at: your AI units were used up.'],
     [{ not_investigated: 'daily_limit' }, 'Not looked at: there were too many alerts that day.'],
@@ -151,6 +151,7 @@ describe('the list', () => {
     fetch.mockReturnValue(throwError(() => ({ status: 502, data: {} })));
     await act(async () => jest.advanceTimersByTime(60_000));
     expect(screen.getByText('Slow responses')).toBeVisible();
+    expect(screen.getByText('We could not update this page')).toBeVisible();
     fetch.mockReturnValue(throwError(() => ({ status: 403, data: { reason: 'not-a-member' } })));
     await act(async () => jest.advanceTimersByTime(60_000));
     expect(screen.queryByText('Slow responses')).not.toBeInTheDocument();
@@ -229,6 +230,27 @@ describe('one alert', () => {
     expect(screen.queryByText(/New ones come on 1 January/) !== null).toBe(says);
   });
 
+  it('does not pass off what it found about another alert as its own', async () => {
+    backend(
+      [alert({ not_investigated: 'under_way', finding: finding() })],
+      {},
+      finding({ answer: 'The pool is full.' })
+    );
+    await show(`/${KEY}`);
+    expect(screen.getByText('This is about another alert of the same rule')).toBeVisible();
+    expect(screen.getByText('The pool is full.')).toBeVisible();
+  });
+
+  it('says so to who may no longer see the finding', async () => {
+    fetch.mockImplementation(({ url }: { url: string }) =>
+      url.endsWith('/alerts')
+        ? of({ data: { alerts: [alert({ finding: finding() })], receiving: true, investigations: true } })
+        : throwError(() => ({ status: 403, data: { reason: 'not-a-member' } }))
+    );
+    await show(`/${KEY}`);
+    expect(screen.getByText('You can no longer see this')).toBeVisible();
+  });
+
   it('says that asking again takes an AI unit', async () => {
     backend([alert({ finding: finding({ status: 'failed', cause: '' }) })]);
     await show(`/${KEY}`);
@@ -245,5 +267,8 @@ describe('one alert', () => {
     expect(screen.getByText('What Telopi AI found is no longer kept')).toBeVisible();
     await show('/ab12-1');
     expect(screen.getByText('This alert is no longer here')).toBeVisible();
+    backend([alert()], { truncated: true });
+    await show('/ab12-2');
+    expect(screen.getByText(/more alerts than this page can show/)).toBeVisible();
   });
 });

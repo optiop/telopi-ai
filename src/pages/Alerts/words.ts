@@ -22,6 +22,12 @@ export function duration(from: string, to?: string): string {
 
 export type Tone = 'found' | 'busy' | 'unknown' | 'none';
 
+/**
+ * When it fired, Telopi AI was looking at another alert of the same rule, which may be about
+ * another service: what it found then is not to be shown as this alert's own.
+ */
+export const standsIn = (alert: TenantAlert) => alert.notInvestigated === 'under_way' && Boolean(alert.finding);
+
 /** The line below an alert in the list: what Telopi AI found, or why there is nothing. */
 export function inShort(alert: TenantAlert): { tone: Tone; text: string } {
   const { finding: f, notInvestigated } = alert;
@@ -36,7 +42,11 @@ export function inShort(alert: TenantAlert): { tone: Tone; text: string } {
       if (f.confidence === 'none') {
         return { tone: 'unknown', text: 'Telopi AI looked and did not find the cause.' };
       }
-      return { tone: 'found', text: f.cause || 'Telopi AI looked at this alert.' };
+      return {
+        tone: 'found',
+        text:
+          (standsIn(alert) ? 'About another alert of the same rule: ' : '') + (f.cause || 'Telopi AI looked at it.'),
+      };
     case 'failed':
       return { tone: 'unknown', text: 'Telopi AI could not finish.' };
     case 'gone':

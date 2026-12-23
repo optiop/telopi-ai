@@ -102,6 +102,7 @@ export const getStyles = (theme: GrafanaTheme2) => ({
   titleRow: css({ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing(1.5) }),
   intro: css({ margin: theme.spacing(1, 0, 0), color: theme.colors.text.secondary, overflowWrap: 'anywhere' }),
   stack: css({ marginTop: theme.spacing(3), display: 'flex', flexDirection: 'column', gap: theme.spacing(4) }),
+  above: css({ marginBottom: theme.spacing(3) }),
   heading: css({ margin: theme.spacing(0, 0, 1.5), fontSize: theme.typography.md.fontSize }),
   box: css({
     borderRadius: theme.shape.radius.default,

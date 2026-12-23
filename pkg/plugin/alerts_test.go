@@ -48,10 +48,10 @@ func TestAlertsWithoutANextMonth(t *testing.T) {
 }
 
 func TestFindingInFull(t *testing.T) {
-	h, got := historyAPI(t, 200, `{"id":"`+aChat+`","status":"succeeded","confidence":"none","cause":"c","answer":"## Root cause\nc","error":null}`, nil)
+	h, got := historyAPI(t, 200, `{"id":"`+aChat+`","status":"succeeded","confidence":"none","cause":"c","answer":"## Root cause\nc\td","error":null}`, nil)
 	rec := request(h, http.MethodGet, "/findings/"+aChat, "ada")
 	var out AlertFinding
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.Answer != "## Root cause\nc" || out.Confidence != "none" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.Answer != "## Root cause\nc    d" || out.Confidence != "none" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	if (*got)[0] != "GET /assistant/findings/"+aChat+" ada" {

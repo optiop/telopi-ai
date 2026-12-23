@@ -64,14 +64,35 @@ export function AlertsView() {
   // Who may no longer see the alerts does not keep the ones read before.
   const list = problem === 'not-a-member' ? undefined : data;
 
+  const old = list && problem && (
+    <Say
+      icon="exclamation-triangle"
+      tone="warning"
+      title="We could not update this page"
+      action={
+        <Button variant="secondary" icon="sync" onClick={reload}>
+          Try again
+        </Button>
+      }
+    >
+      What you see may be out of date.
+    </Say>
+  );
+
   if (list && alert) {
-    return <AlertDetail key={alert.key} alert={alert} list={list} />;
+    return (
+      <>
+        {old && <div className={s.above}>{old}</div>}
+        <AlertDetail key={alert.key} alert={alert} list={list} />
+      </>
+    );
   }
   return (
     <>
       <h1 className={s.title}>{TITLE}</h1>
       <p className={s.intro}>Your alerts of the last 30 days, and what Telopi AI found out about each.</p>
       <div className={s.stack}>
+        {old}
         {!list && !problem && <Loading what="your alerts" />}
         {!list && problem && <Problem problem={problem} retry={reload} />}
         {list && key && (
@@ -80,7 +101,9 @@ export function AlertsView() {
             title="This alert is no longer here"
             action={<PageLink href={alertsUrl()}>All alerts</PageLink>}
           >
-            This page keeps alerts for 30 days.
+            {list.truncated
+              ? 'There are more alerts than this page can show, or it is older than 30 days.'
+              : 'This page keeps alerts for 30 days.'}
           </Say>
         )}
         {list && !key && <AlertList list={list} />}

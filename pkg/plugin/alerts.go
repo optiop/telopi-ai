@@ -3,6 +3,7 @@ package plugin
 import (
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -15,6 +16,9 @@ const (
 )
 
 var (
+	// spaces keeps a tab of a log line or a command apart: plain drops it with the other control characters.
+	spaces = strings.NewReplacer("\t", "    ")
+
 	fingerprint = regexp.MustCompile(`^[0-9a-f]{1,64}$`)
 
 	findingStatuses = map[string]bool{"queued": true, "running": true, "succeeded": true, "failed": true, "gone": true}
@@ -121,8 +125,8 @@ func finding(f AlertFinding) (AlertFinding, bool) {
 	if !confidences[f.Confidence] {
 		f.Confidence = ""
 	}
-	f.Cause = truncate(plain(f.Cause), maxCause)
-	f.Answer = truncate(plain(f.Answer), maxAnswer)
+	f.Cause = truncate(plain(spaces.Replace(f.Cause)), maxCause)
+	f.Answer = truncate(plain(spaces.Replace(f.Answer)), maxAnswer)
 	return f, true
 }
 

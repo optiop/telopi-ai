@@ -53,6 +53,17 @@ describe('readAnswer', () => {
     ]);
   });
 
+  it('loses no line to a fence that is none', () => {
+    expect(readAnswer('Run ```x``` now.\n```kubectl y``` first.\n\nThen look.')[0].blocks).toEqual([
+      { kind: 'text', lines: ['Run ```x``` now. ```kubectl y``` first.'] },
+      { kind: 'text', lines: ['Then look.'] },
+    ]);
+    expect(readAnswer('```\n~~~ log\n~~~\n```\nDone.')[0].blocks).toEqual([
+      { kind: 'code', lines: ['~~~ log', '~~~'] },
+      { kind: 'text', lines: ['Done.'] },
+    ]);
+  });
+
   it('keeps an answer without headings, and gives nothing for an empty one', () => {
     expect(readAnswer('Just text.')).toEqual([{ title: '', blocks: [{ kind: 'text', lines: ['Just text.'] }] }]);
     expect(readAnswer('')).toEqual([]);

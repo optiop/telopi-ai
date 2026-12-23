@@ -12,7 +12,7 @@ export interface Part {
   blocks: Block[];
 }
 
-const FENCE = /^(\s*)(```|~~~)/;
+const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const HEADING = /^#{1,6}\s+(.*)$/;
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const STEP = /^\s*(\d+)[.)]\s+(.*)$/;
@@ -28,23 +28,27 @@ export function readAnswer(answer: string): Part[] {
   let code: Block | undefined;
   let open: Block | undefined;
   let indent = 0;
+  let mark = '';
   for (const line of answer.replace(/\r\n/g, '\n').split('\n')) {
     const { blocks } = parts[parts.length - 1];
     const fence = FENCE.exec(line);
-    if (fence) {
-      if (code) {
+    if (code) {
+      // Only the mark that opened it closes it: a log line may start with the other one.
+      if (fence?.[2].startsWith(mark) && !fence[3].trim()) {
         code = undefined;
       } else {
-        code = { kind: 'code', lines: [] };
-        indent = fence[1].length;
-        blocks.push(code);
+        // A command inside a list is indented as far as its fence.
+        code.lines.push(line.slice(0, indent).trimStart() + line.slice(indent));
       }
-      open = undefined;
       continue;
     }
-    if (code) {
-      // A command inside a list is indented as far as its fence.
-      code.lines.push(line.slice(0, indent).trimStart() + line.slice(indent));
+    // With a ` after it, it is code within a line, not the start of a block.
+    if (fence && !(fence[2].startsWith('`') && fence[3].includes('`'))) {
+      code = { kind: 'code', lines: [] };
+      indent = fence[1].length;
+      mark = fence[2];
+      blocks.push(code);
+      open = undefined;
       continue;
     }
     const heading = HEADING.exec(line);
