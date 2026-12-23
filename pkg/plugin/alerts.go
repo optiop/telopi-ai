@@ -13,6 +13,10 @@ const (
 	maxCause     = 2000  // one paragraph
 	maxAnswer    = 40000 // a whole finding
 	maxLabels    = 64
+	// maxAlertsBody has room for maxAlerts as large as Telopi's API keeps them: 16 KiB of labels
+	// and annotations, of which name, severity and summary are sent a second time, the cause,
+	// and as much again for what JSON escapes in them.
+	maxAlertsBody = maxAlerts * 80 << 10
 )
 
 var (

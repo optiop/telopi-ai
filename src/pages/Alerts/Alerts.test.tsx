@@ -101,6 +101,22 @@ describe('the list', () => {
       'Not looked at: Telopi AI looked at an alert of the same rule in the 6 hours before.',
     ],
     [{ not_investigated: 'under_way', finding: finding() }, 'About another alert of the same rule: The pool is full.'],
+    [
+      { not_investigated: 'under_way', finding: finding({ confidence: 'none' }) },
+      'Telopi AI looked at another alert of the same rule and did not find the cause.',
+    ],
+    [
+      { not_investigated: 'under_way', finding: finding({ status: 'running', cause: '' }) },
+      'Telopi AI is looking at another alert of the same rule, maybe about another service. This one is not looked at separately.',
+    ],
+    [
+      { not_investigated: 'under_way', finding: finding({ status: 'failed', cause: '' }) },
+      'Not looked at: Telopi AI was looking at another alert of the same rule and could not finish.',
+    ],
+    [
+      { not_investigated: 'under_way', finding: finding({ status: 'gone', cause: '' }) },
+      'Not looked at: what Telopi AI found about another alert of the same rule is no longer kept.',
+    ],
     [{ not_investigated: 'under_way' }, 'Not looked at: somebody was asking Telopi AI about it.'],
     [{ not_investigated: 'ai_units' }, 'Not looked at: your AI units were used up.'],
     [{ not_investigated: 'daily_limit' }, 'Not looked at: there were too many alerts that day.'],
@@ -110,6 +126,14 @@ describe('the list', () => {
     backend([alert(over)]);
     await show();
     expect(screen.getByText(text)).toBeVisible();
+  });
+
+  it('shows code and bold in a cause as such, not as Markdown', async () => {
+    backend([alert({ finding: finding({ cause: '`checkout` ran out of **connections**.' }) })]);
+    await show();
+    expect(screen.getByText('checkout', { selector: 'code' })).toBeVisible();
+    expect(screen.getByText('connections', { selector: 'strong' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /Slow responses/ })).toHaveTextContent('checkout ran out of connections.');
   });
 
   it('says once, not at each alert, that nobody looks', async () => {
@@ -243,6 +267,23 @@ describe('one alert', () => {
     await show(`/${KEY}`);
     expect(screen.getByText('This is about another alert of the same rule')).toBeVisible();
     expect(screen.getByText('The pool is full.')).toBeVisible();
+  });
+
+  it.each([
+    ['running', 'Telopi AI is looking at another alert of the same rule', /This one is not looked at separately/],
+    ['failed', 'Telopi AI did not look at this alert', /could not finish.*ask about this one in Telopi/],
+    ['gone', 'Telopi AI did not look at this alert', /What it found then is no longer kept/],
+  ])('says that a run that is %s was for another alert of the same rule', async (status, title, text) => {
+    backend([alert({ not_investigated: 'under_way', finding: finding({ status, cause: '' }) })]);
+    await show(`/${KEY}`);
+    expect(screen.getByText(title)).toBeVisible();
+    expect(screen.getByText(text)).toHaveTextContent(/another service/);
+  });
+
+  it('shows code in the cause where there is no answer', async () => {
+    backend([alert({ finding: finding() })], {}, finding({ cause: '`checkout` is full.', answer: '' }));
+    await show(`/${KEY}`);
+    expect(screen.getByText('checkout', { selector: 'code' })).toBeVisible();
   });
 
   it('says so to who may no longer see the finding', async () => {

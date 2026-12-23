@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { Fragment, ReactNode } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, IconName, locationUtil } from '@grafana/data';
 import { Icon, useStyles2 } from '@grafana/ui';
@@ -55,6 +55,16 @@ export function PageLink({ href, out, children }: { href: string; out?: boolean;
       {out && <span className="sr-only">(opens in a new tab)</span>}
     </a>
   );
+}
+
+/** Plain text, but for `code` and **bold**. */
+export function Words({ children }: { children: string }) {
+  return children.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((t, i) => {
+    if (i % 2 === 0) {
+      return <Fragment key={i}>{t}</Fragment>;
+    }
+    return t.startsWith('`') ? <code key={i}>{t.slice(1, -1)}</code> : <strong key={i}>{t.slice(2, -2)}</strong>;
+  });
 }
 
 const TONES = { info: 'info', good: 'success', warning: 'warning', bad: 'error', plain: 'secondary' } as const;

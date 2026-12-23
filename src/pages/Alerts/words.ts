@@ -38,23 +38,43 @@ export function inShort(alert: TenantAlert): { tone: Tone; text: string } {
       text: 'Not looked at: Telopi AI looked at an alert of the same rule in the 6 hours before.',
     };
   }
+  const other = standsIn(alert);
   if (underWay(f)) {
-    return { tone: 'busy', text: 'Telopi AI is still looking.' };
+    return other
+      ? {
+          tone: 'busy',
+          text: 'Telopi AI is looking at another alert of the same rule, maybe about another service. This one is not looked at separately.',
+        }
+      : { tone: 'busy', text: 'Telopi AI is still looking.' };
   }
   switch (f?.status) {
     case 'succeeded':
       if (f.confidence === 'none') {
-        return { tone: 'unknown', text: 'Telopi AI looked and did not find the cause.' };
+        return {
+          tone: 'unknown',
+          text: other
+            ? 'Telopi AI looked at another alert of the same rule and did not find the cause.'
+            : 'Telopi AI looked and did not find the cause.',
+        };
       }
       return {
         tone: 'found',
-        text:
-          (standsIn(alert) ? 'About another alert of the same rule: ' : '') + (f.cause || 'Telopi AI looked at it.'),
+        text: (other ? 'About another alert of the same rule: ' : '') + (f.cause || 'Telopi AI looked at it.'),
       };
     case 'failed':
-      return { tone: 'unknown', text: 'Telopi AI could not finish.' };
+      return {
+        tone: 'unknown',
+        text: other
+          ? 'Not looked at: Telopi AI was looking at another alert of the same rule and could not finish.'
+          : 'Telopi AI could not finish.',
+      };
     case 'gone':
-      return { tone: 'none', text: 'What Telopi AI found is no longer kept.' };
+      return {
+        tone: 'none',
+        text: other
+          ? 'Not looked at: what Telopi AI found about another alert of the same rule is no longer kept.'
+          : 'What Telopi AI found is no longer kept.',
+      };
   }
   switch (notInvestigated) {
     case 'off':

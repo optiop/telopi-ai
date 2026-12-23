@@ -222,7 +222,11 @@ func (h *History) call(w http.ResponseWriter, r *http.Request, path string, own 
 		return false
 	}
 	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxHistoryBody))
+	limit := int64(maxHistoryBody)
+	if path == "/alerts" {
+		limit = maxAlertsBody
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit))
 	if err != nil {
 		writeReason(w, http.StatusBadGateway, "assistant-unreachable")
 		return false

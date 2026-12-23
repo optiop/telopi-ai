@@ -4,7 +4,7 @@ import { IconName } from '@grafana/data';
 import { TenantAlert, TenantAlerts } from '../../alerts';
 import { telopiPanelPage } from '../../telopiPanel';
 import { when } from '../../when';
-import { PageLink, Say, StateBadge, alertsUrl, getStyles, rulesUrl } from './parts';
+import { PageLink, Say, StateBadge, Words, alertsUrl, getStyles, rulesUrl } from './parts';
 import { Tone, duration, inShort } from './words';
 
 const ICONS: Record<Tone, IconName> = {
@@ -33,7 +33,9 @@ function Row({ alert, sayOff }: { alert: TenantAlert; sayOff: boolean }) {
           {(sayOff || alert.finding || alert.notInvestigated !== 'off') && (
             <p className={s.short}>
               <Icon name={ICONS[short.tone]} className={short.tone === 'found' ? s.info : s.plain} aria-hidden="true" />
-              <span className={short.tone === 'found' ? s.clamp : s.small}>{short.text}</span>
+              <span className={short.tone === 'found' ? s.clamp : s.small}>
+                <Words>{short.text}</Words>
+              </span>
             </p>
           )}
         </div>

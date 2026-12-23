@@ -47,6 +47,32 @@ func TestAlertsWithoutANextMonth(t *testing.T) {
 	}
 }
 
+// 200 alerts as large as the API keeps them, their text full of what JSON escapes, are a valid list.
+func TestAlertsOfTheLargestSize(t *testing.T) {
+	summary := strings.Repeat("say \"no\"\n", 16<<10/9)
+	one, err := json.Marshal(map[string]any{"fingerprint": "ab12", "name": "Big", "status": "firing", "summary": summary,
+		"starts_at": "2026-12-23T10:09:00Z", "labels": map[string]string{"summary": summary},
+		"finding": map[string]any{"id": aChat, "status": "succeeded", "cause": strings.Repeat("ü", 600)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := `{"alerts":[` + strings.TrimSuffix(strings.Repeat(string(one)+",", maxAlerts), ",") + `]}`
+	if len(body) <= maxHistoryBody {
+		t.Fatalf("%d bytes prove nothing", len(body))
+	}
+	h, _ := historyAPI(t, 200, body, nil)
+	rec := request(h, http.MethodGet, "/alerts", "ada")
+	var out TenantAlerts
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 || len(out.Alerts) != maxAlerts {
+		t.Fatalf("%d, %d alerts, %v", rec.Code, len(out.Alerts), err)
+	}
+	// The history keeps its own limit.
+	h, _ = historyAPI(t, 200, `{"chats":[],"x":"`+strings.Repeat("x", maxHistoryBody)+`"}`, nil)
+	if rec := request(h, http.MethodGet, "/chats", "ada"); rec.Code != 502 {
+		t.Errorf("a history over its limit: %d", rec.Code)
+	}
+}
+
 func TestFindingInFull(t *testing.T) {
 	h, got := historyAPI(t, 200, `{"id":"`+aChat+`","status":"succeeded","confidence":"none","cause":"c","answer":"## Root cause\nc\td","error":null}`, nil)
 	rec := request(h, http.MethodGet, "/findings/"+aChat, "ada")

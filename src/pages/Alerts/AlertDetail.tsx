@@ -1,10 +1,10 @@
-import React, { Fragment, ReactNode, useCallback } from 'react';
+import React, { ReactNode, useCallback } from 'react';
 import { Button, Icon, LinkButton, useStyles2 } from '@grafana/ui';
 import { Confidence, Finding, TenantAlert, TenantAlerts, readFinding, underWay } from '../../alerts';
 import { telopiPanelPage } from '../../telopiPanel';
 import { when, whenAlone } from '../../when';
 import { Block, readAnswer } from './answer';
-import { Badge, PageLink, Say, StateBadge, alertsUrl, getStyles, rulesUrl } from './parts';
+import { Badge, PageLink, Say, StateBadge, Words, alertsUrl, getStyles, rulesUrl } from './parts';
 import { Loading } from './Loading';
 import { useLoaded } from './useLoaded';
 import { about, duration, nextUnits, standsIn } from './words';
@@ -24,16 +24,6 @@ const TITLES: Record<string, [string, string]> = {
   'what to do': ['What to do', 'What to do'],
   'what is still unknown': ['Still unknown', 'Still unknown'],
 };
-
-/** Plain text, but for `code` and **bold**. */
-function Words({ children }: { children: string }) {
-  return children.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((t, i) => {
-    if (i % 2 === 0) {
-      return <Fragment key={i}>{t}</Fragment>;
-    }
-    return t.startsWith('`') ? <code key={i}>{t.slice(1, -1)}</code> : <strong key={i}>{t.slice(2, -2)}</strong>;
-  });
-}
 
 function Piece({ block }: { block: Block }) {
   if (block.kind === 'code') {
@@ -80,7 +70,11 @@ function Found({ finding }: { finding: Finding }) {
             </div>
           );
         })}
-        {!parts.length && <p>{finding.cause || 'It gave no answer.'}</p>}
+        {!parts.length && (
+          <p>
+            <Words>{finding.cause || 'It gave no answer.'}</Words>
+          </p>
+        )}
       </div>
       <p className={s.findingFoot}>{looked}Telopi AI can be wrong. Please check before you change anything.</p>
     </section>
@@ -151,8 +145,14 @@ function Outcome({ alert, list }: { alert: TenantAlert; list: TenantAlerts }) {
       </Say>
     );
   }
+  const other = standsIn(alert);
   if (f && underWay(f)) {
-    return (
+    return other ? (
+      <Say icon="clock-nine" tone="info" title="Telopi AI is looking at another alert of the same rule">
+        That one may be about another service. This one is not looked at separately. It started{' '}
+        {when(f.startedAt, true)} and needs up to 15 minutes. This page changes by itself when it is done.
+      </Say>
+    ) : (
       <Say icon="clock-nine" tone="info" title="Telopi AI is still looking">
         It started {when(f.startedAt, true)} and needs up to 15 minutes. This page changes by itself when it is done.
       </Say>
@@ -162,13 +162,20 @@ function Outcome({ alert, list }: { alert: TenantAlert; list: TenantAlerts }) {
     case 'succeeded':
       return <Answer key={f.id} id={f.id} />;
     case 'gone':
-      return GONE;
+      return other ? (
+        <Say icon="history" title={NOT_LOOKED}>
+          It looked at another alert of the same rule, which may have been about another service. What it found then is
+          no longer kept.
+        </Say>
+      ) : (
+        GONE
+      );
     case 'failed':
       return (
         <Say
           icon="exclamation-triangle"
           tone="warning"
-          title="Telopi AI could not finish"
+          title={other ? NOT_LOOKED : 'Telopi AI could not finish'}
           action={
             <LinkButton
               variant="secondary"
@@ -177,11 +184,13 @@ function Outcome({ alert, list }: { alert: TenantAlert; list: TenantAlerts }) {
               target="_blank"
               rel="noreferrer"
             >
-              Ask again in Telopi
+              {other ? 'Ask in Telopi' : 'Ask again in Telopi'}
             </LinkButton>
           }
         >
-          Something went wrong on the way. An owner or admin can ask it again in Telopi. That takes one AI unit.
+          {other
+            ? 'It was looking at another alert of the same rule, which may be about another service, and could not finish. An owner or admin can ask about this one in Telopi. That takes one AI unit.'
+            : 'Something went wrong on the way. An owner or admin can ask it again in Telopi. That takes one AI unit.'}
         </Say>
       );
   }
