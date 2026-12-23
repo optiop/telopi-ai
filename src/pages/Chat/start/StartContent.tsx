@@ -375,7 +375,7 @@ function Arrived({ start, aiOff, busy, onAsk }: Props) {
         text={
           looking
             ? 'Telopi is looking at what runs there. This takes a minute or two, and the page changes by itself.'
-            : problems.length
+            : problems.length && !start.failed
               ? `Telopi found this just now${inside}.`
               : `This is what Telopi found${inside} so far.${known && found.complete ? lookedFor(found) : ''}`
         }

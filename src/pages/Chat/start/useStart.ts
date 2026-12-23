@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Findings, Site, readDashboards, readFindings, readLastLine, readSites, readStage } from './data';
+import { NEW_FOR, Findings, Site, readDashboards, readFindings, readLastLine, readSites, readStage } from './data';
 import { Memory, System, recall, remember } from './memory';
 
 /** How often the page looks again while it waits, and once the first data is there. */
@@ -89,7 +89,11 @@ export function useStart(active: boolean): Start {
       let stage = read;
       if (stage === 'arrived') {
         // Somebody who saw the start content or waits knows that it is new; anybody else gets the chat.
-        stage = shown.current || latest.current.waiting || latest.current.arrivedAt ? 'new' : 'unknown';
+        const { arrivedAt, waiting } = latest.current;
+        stage = shown.current || waiting || arrivedAt ? 'new' : 'unknown';
+        if (arrivedAt && at - arrivedAt > NEW_FOR) {
+          stage = 'settled';
+        }
       }
       const details =
         stage === 'nothing'

@@ -377,6 +377,25 @@ describe('the first data', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('does not call an older finding new when the next look fails', async () => {
+    answers.crashing = [CRASH];
+    await open();
+    expect(screen.getByText(/^Telopi found this just now/)).toBeInTheDocument();
+    broken = true;
+    await pass(LOOK_AGAIN_EVERY);
+    expect(title('“checkout” keeps crashing')).toBeInTheDocument();
+    expect(screen.queryByText(/^Telopi found this just now/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^This is what Telopi found/)).toBeInTheDocument();
+  });
+
+  it('is over a day after the first data, also when older data cannot be looked for', async () => {
+    older = { metrics: 'fail' };
+    window.localStorage.setItem('telopi-ai.start.1.7', JSON.stringify({ arrivedAt: Date.now() - 25 * 60 * 60 * 1000 }));
+    await open();
+    expect(examples()).toBeVisible();
+    expect(title(/data is here/)).not.toBeInTheDocument();
+  });
+
   it.each([
     [CLUSTER, 'apps that keep crashing, nodes that are not ready and full disks.'],
     [{ machines: [[{}, 2]] as Row[] }, 'full disks.'],
