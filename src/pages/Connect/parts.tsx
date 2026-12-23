@@ -221,7 +221,7 @@ export function whyNoNewKey(keys?: Keys): ReactNode {
       <>
         You have {keys.items.length} keys, and there can be no more.{' '}
         <a href={connectUrl('keys')} style={{ textDecoration: 'underline' }}>
-          Delete one you no longer use
+          Switch off one you no longer use, then delete it
         </a>
       </>
     );
