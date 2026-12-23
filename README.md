@@ -42,7 +42,8 @@ day:
   names the two usual reasons;
 - **the first data is there**: what Telopi found, up to three broken things (an app that
   keeps crashing with its last log line, an image that cannot be downloaded, a node that
-  is not ready, a full disk, a website that is down), and the way on;
+  is not ready, a full disk, a website that is down), as "Telopi found this just now",
+  and the way on. It only shows them: no alert or email is sent;
 - **data older than a day**, or "Hide this": the normal chat.
 
 `data.ts` finds this out in the browser, with the person's own rights, through the

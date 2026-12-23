@@ -340,7 +340,7 @@ describe('the first data', () => {
     answers.line = [[{}, 'ERROR checkout: could not reach <b>the payment service</b>']];
     await open();
     expect(title('Your data is here, and one thing is broken')).toBeInTheDocument();
-    expect(screen.getByText('This is what Telopi found in “production” so far.')).toBeInTheDocument();
+    expect(screen.getByText('Telopi found this just now in “production”.')).toBeInTheDocument();
     expect(title('“checkout” keeps crashing')).toBeInTheDocument();
     expect(screen.getByText(/It was started again 6 times/)).toBeInTheDocument();
     expect(screen.getByText('ERROR checkout: could not reach <b>the payment service</b>')).toBeInTheDocument();

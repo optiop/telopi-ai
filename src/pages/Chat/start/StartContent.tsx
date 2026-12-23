@@ -197,7 +197,7 @@ function HowToStart({ start }: { start: Start }) {
           ))}
         </div>
         <p className={s.gapAbove}>
-          <OutLink href={telopiPanelUrl('connect')}>A Mac, Windows, Amazon ECS or something else</OutLink>
+          <OutLink href={telopiPanelUrl('connect')}>Windows, Amazon ECS or something else</OutLink>
         </p>
       </div>
       <Demo />
@@ -361,6 +361,7 @@ function Arrived({ start, aiOff, busy, onAsk }: Props) {
   const known = runs !== 'other';
   const looking = !known && !problems.length && start.now - (start.arrivedAt ?? start.now) < STILL_LOOKING;
   const more = problems.length - MAX_PROBLEMS;
+  const inside = environment ? ` in “${environment}”` : '';
   const [overview, seeMore] =
     runs === 'kubernetes'
       ? [dashboards['telopi-kubernetes-clusters'], 'See the whole cluster']
@@ -374,9 +375,9 @@ function Arrived({ start, aiOff, busy, onAsk }: Props) {
         text={
           looking
             ? 'Telopi is looking at what runs there. This takes a minute or two, and the page changes by itself.'
-            : `This is what Telopi found${environment ? ` in “${environment}”` : ''} so far.${
-                known && found.complete && !problems.length ? lookedFor(found) : ''
-              }`
+            : problems.length
+              ? `Telopi found this just now${inside}.`
+              : `This is what Telopi found${inside} so far.${known && found.complete ? lookedFor(found) : ''}`
         }
       />
       {problems.slice(0, MAX_PROBLEMS).map((p, i) => (
