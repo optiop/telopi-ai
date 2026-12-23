@@ -210,6 +210,17 @@ describe('ChatView', () => {
     expect(screen.getByRole('link', { name: /Search your logs/ })).toBeInTheDocument();
   });
 
+  it("says when the day's questions are used up, maybe by colleagues", async () => {
+    fetch.mockReturnValue(throwError(() => ({ status: 429, data: { reason: 'rate-limited', retryAfter: 9 * 3600 } })));
+    render(<ChatView />);
+    await submit('Show me recent errors');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Today's questions to Telopi AI are used up. Please try again in 9 hours."
+    );
+    expect(screen.queryByText(/You can ask again in/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Search your logs/ })).toBeInTheDocument();
+  });
+
   it('on 429 without a wait says a minute', async () => {
     fetch.mockReturnValue(throwError(() => ({ status: 429, data: { reason: 'rate-limited' } })));
     render(<ChatView />);

@@ -13,6 +13,8 @@ Earlier conversations, and what Telopi AI can see (PLT-354,
   your Grafana.
 - Each question shows when it was asked, and the page says so when AI is off for
   your organization.
+- When the day's questions are used up, the answer says so, instead of "You asked
+  many questions in a short time".
 - Both pages are in Grafana's menu under Telopi AI.
 
 ## 0.5.0 (2026-12-21)

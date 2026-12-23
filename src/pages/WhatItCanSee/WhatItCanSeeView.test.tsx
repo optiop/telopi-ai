@@ -51,6 +51,13 @@ describe('WhatItCanSeeView', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('says it is not ready yet where the API is older than this page', async () => {
+    fetch.mockReturnValue(fail(404, 'not-found'));
+    await show();
+    expect(screen.getByText('This page is not ready yet')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
   it('offers to try again when it could not load', async () => {
     fetch.mockReturnValue(fail(502, 'assistant-failed'));
     await show();

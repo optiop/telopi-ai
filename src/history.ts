@@ -113,17 +113,31 @@ export async function openConversation(id: string): Promise<EarlierQuestion[]> {
   }));
 }
 
-export async function deleteConversation(id: string): Promise<void> {
-  await call('DELETE', `/chats/${encodeURIComponent(id)}`);
+export function deleteConversation(id: string): Promise<void> {
+  return remove(`/chats/${encodeURIComponent(id)}`);
 }
 
-export async function deleteAllConversations(): Promise<void> {
-  await call('DELETE', '/chats');
+export function deleteAllConversations(): Promise<void> {
+  return remove('/chats');
+}
+
+/**
+ * Where there is no history any more there is nothing left to delete: Telopi drops a
+ * person's messages when they leave the organization, and all of them when it is switched off.
+ */
+async function remove(path: string): Promise<void> {
+  try {
+    await call('DELETE', path);
+  } catch (err) {
+    if (!(err instanceof HistoryError && (err.problem === 'none' || err.problem === 'gone'))) {
+      throw err;
+    }
+  }
 }
 
 const STATUSES: SourceStatus[] = ['on', 'ai-off', 'unavailable'];
 
-/** What Telopi AI may look at in this Grafana, in the API's own words. */
+/** What Telopi AI may look at in this Grafana, in the API's own words. An API from before this page has none: `gone`. */
 export async function listSources(): Promise<Source[]> {
   const sources = list((await call('GET', '/connections')).connections)
     .filter((c) => STATUSES.includes(c.status as SourceStatus))

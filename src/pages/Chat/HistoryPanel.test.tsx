@@ -394,6 +394,19 @@ describe('Earlier conversations', () => {
     expect(screen.getByText('How can I help you today?')).toBeVisible();
   });
 
+  it('says it is gone when the person left the organization with the page open', async () => {
+    await open();
+    handle = (method, path) => (path.startsWith('/chats') ? fail(404, 'no-history') : server(method, path));
+    await click('Delete “Is my website up?”');
+    await click('Delete');
+    expect(panel().getByText('Conversation deleted')).toBeVisible();
+    await click(/^Why was the checkout slow/);
+    expect(screen.getByText('This conversation is no longer here')).toBeVisible();
+    await click('History');
+    noPanel();
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+  });
+
   it('offers to try again when one could not be opened', async () => {
     await open();
     handle = (method, path) => (path.startsWith('/chats/') ? fail(502, 'assistant-failed') : server(method, path));

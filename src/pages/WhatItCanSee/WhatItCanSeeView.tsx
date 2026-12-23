@@ -72,12 +72,13 @@ function SourceCard({ source }: { source: Source }) {
 
 export function WhatItCanSeeView() {
   const s = useStyles2(getStyles);
-  const [sources, setSources] = useState<Source[] | 'loading' | 'failed'>('loading');
+  const [sources, setSources] = useState<Source[] | 'loading' | 'failed' | 'not-yet'>('loading');
 
   const load = useCallback(() => {
-    listSources().then(setSources, (err) =>
-      setSources(err instanceof HistoryError && err.problem === 'not-set-up' ? [NOT_SET_UP] : 'failed')
-    );
+    listSources().then(setSources, (err) => {
+      const problem = err instanceof HistoryError ? err.problem : 'failed';
+      setSources(problem === 'not-set-up' ? [NOT_SET_UP] : problem === 'gone' ? 'not-yet' : 'failed');
+    });
   }, []);
   useEffect(load, [load]);
 
@@ -89,6 +90,12 @@ export function WhatItCanSeeView() {
       </p>
       <div className={s.cards} aria-busy={sources === 'loading'}>
         {sources === 'loading' && <p className={s.description}>Loading…</p>}
+        {sources === 'not-yet' && (
+          // Telopi's API is older than this page. Trying again would not help.
+          <Alert title="This page is not ready yet" severity="info" bottomSpacing={0}>
+            It will show what Telopi AI can see after Telopi&apos;s next update. You can use the chat as usual.
+          </Alert>
+        )}
         {sources === 'failed' && (
           <Alert title="We could not load this page" severity="error" bottomSpacing={0}>
             <Button

@@ -78,13 +78,18 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
 When a person deletes a conversation while its answer is still on its way, the page
 deletes it once more after the answer came, because the API kept it then.
 `src/pages/Chat/deletions.ts` remembers that for as long as the browser tab is open.
+Where the history is gone with the page open (the person left the organization, or it was
+switched off), a conversation is "no longer here" and deleting it counts as done, as Telopi
+has dropped the messages. An API from before `GET /connections` makes "What it can see" say
+it is not ready yet.
 
 On the Chat page, nothing can be sent while a question is in flight, and the
 send button stays off for 5 seconds after each answer (the note under the box
 says "You can ask again in N seconds"; after a 429, the wait, up to a minute).
 The input stops at 300 characters and shows a counter from 250. On 429 the
 answer says "You asked many questions in a short time. Please try again in N
-seconds." with the keyword answers. The model's text is shown as plain text only
+seconds." with the keyword answers, or, for a wait of more than a minute, "Today's
+questions to Telopi AI are used up." The model's text is shown as plain text only
 (no HTML, Markdown or links). When the API declines an unrelated question with
 its fixed text (`OFF_TOPIC_TEXT` in `assistant.ts`, which must match
 optiop/gaas), the chat shows a plain-words version (`OFF_TOPIC_PLAIN`) alone,

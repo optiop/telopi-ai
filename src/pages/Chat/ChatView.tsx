@@ -129,6 +129,8 @@ function useMatches(terms: string[], enabled: boolean) {
 export const COOLDOWN_SECONDS = 5;
 /** The longest a 429's Retry-After keeps the button off; the note still says the full wait. */
 const MAX_COOLDOWN_SECONDS = 60;
+/** The limits a minute never make anyone wait longer, so then the day's questions are used up. */
+const dayUsedUp = (reply?: Reply) => (reply?.retryAfter ?? 0) > MAX_COOLDOWN_SECONDS;
 /** The tallest the input grows, in pixels, before it scrolls. */
 const MAX_INPUT_HEIGHT = 240;
 /** The counter shows from this many characters on. */
@@ -241,8 +243,10 @@ function Answer({ question, reply, earlier }: { question: string; reply: Reply; 
       <div className={s.answerBody}>
         {limited && (
           <p role="status" className={s.text}>
-            You asked many questions in a short time. Please try again in{' '}
-            {waitText(reply.retryAfter || MAX_COOLDOWN_SECONDS)}.
+            {dayUsedUp(reply)
+              ? "Today's questions to Telopi AI are used up."
+              : 'You asked many questions in a short time.'}{' '}
+            Please try again in {waitText(reply.retryAfter || MAX_COOLDOWN_SECONDS)}.
           </p>
         )}
         {/* The model's answer is plain text: React escapes it, nothing is parsed as HTML, markdown or links. */}
@@ -477,7 +481,8 @@ export function ChatView() {
       },
       (err) => {
         if (chat.current === thisChat) {
-          const gone = err instanceof HistoryError && err.problem === 'gone';
+          // `none`: the person left the organization, or the history was switched off, with the page open.
+          const gone = err instanceof HistoryError && (err.problem === 'gone' || err.problem === 'none');
           setOpening({ conversation, state: gone ? 'gone' : 'failed' });
         }
       }
@@ -548,7 +553,9 @@ export function ChatView() {
       <p className={s.note}>
         Telopi AI does not remember earlier questions and can make mistakes. Please check important answers.
       </p>
-      {remaining > 0 && !loading && <p className={s.note}>You can ask again in {waitText(remaining)}.</p>}
+      {remaining > 0 && !loading && !dayUsedUp(last?.reply) && (
+        <p className={s.note}>You can ask again in {waitText(remaining)}.</p>
+      )}
     </>
   );
 
