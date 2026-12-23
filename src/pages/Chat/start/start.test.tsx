@@ -32,6 +32,8 @@ let answers: Record<string, Row[] | 'fail'>;
 let sources: unknown;
 let asked: string[];
 let hang: boolean;
+/** No query about what runs there is answered. */
+let broken: boolean;
 
 const frame = ([labels, value]: Row) => ({
   schema: { fields: [{ type: 'time' }, { type: typeof value === 'number' ? 'number' : 'string', labels }] },
@@ -67,6 +69,9 @@ function serve(o: { url: string; params?: Record<string, number>; data?: Record<
     if (queries[0].queryType === 'traceql') {
       const has = (isOlder(Number(to)) ? older : recent).requests;
       return has === 'fail' ? fails() : of({ data: { results: { A: { frames: has ? [frame([{}, 'id'])] : [] } } } });
+    }
+    if (broken) {
+      return fails();
     }
     const results = Object.fromEntries(
       queries.map(({ refId }) => {
@@ -114,6 +119,7 @@ beforeEach(() => {
   sources = undefined;
   asked = [];
   hang = false;
+  broken = false;
   fetch.mockReset().mockImplementation(serve);
   get.mockReset().mockResolvedValue([]);
 });
@@ -207,6 +213,13 @@ describe('nothing connected', () => {
     expect(screen.queryByRole('link', { name: /Add your website/ })).not.toBeInTheDocument();
   });
 
+  it('does not ask for a website when it cannot tell which ones are checked', async () => {
+    answers = { sites: 'fail' };
+    await open();
+    expect(title('Now look inside your systems')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Add your website/ })).not.toBeInTheDocument();
+  });
+
   it.each(['Editor', 'Viewer'])('tells an %s who connects the first system', async (orgRole) => {
     Object.assign(user, { orgRole });
     await open();
@@ -235,6 +248,23 @@ describe('nothing connected', () => {
   });
 });
 
+describe('a tab in the background', () => {
+  const hidden = jest.spyOn(document, 'hidden', 'get');
+  afterAll(() => hidden.mockRestore());
+
+  it('asks nothing until it is shown, and hides nothing for long', async () => {
+    hidden.mockReturnValue(true);
+    await open();
+    await pass(FIRST_LOOK);
+    expect(examples()).toBeVisible();
+    expect(fetch.mock.calls.filter(([o]) => o.url.includes('/api/v1/'))).toEqual([]);
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event('visibilitychange'));
+    await pass();
+    expect(title('Get your first answer in a minute')).toBeInTheDocument();
+  });
+});
+
 describe('waiting for the first data', () => {
   const steps = async () => {
     await open();
@@ -252,7 +282,7 @@ describe('waiting for the first data', () => {
     recent = { metrics: true };
     answers = CLUSTER;
     await pass(LOOK_EVERY);
-    expect(title('Your data is here, and nothing looks broken')).toBeInTheDocument();
+    expect(title('Your data is here, and we found nothing broken')).toBeInTheDocument();
     // What somebody was typing stays.
     expect(box()).toHaveValue('half a quest');
   });
@@ -268,6 +298,23 @@ describe('waiting for the first data', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Connect something else' }));
     expect(title('Get your first answer in a minute')).toBeInTheDocument();
+  });
+
+  it('does not say that nothing arrived when something did, of an age we cannot tell', async () => {
+    await steps();
+    older = { requests: 'fail' };
+    recent = { metrics: true };
+    answers = CLUSTER;
+    await pass(SILENT_AFTER + LOOK_EVERY);
+    expect(title(/Nothing has arrived/)).not.toBeInTheDocument();
+    expect(title(/Your data is here/)).toBeInTheDocument();
+  });
+
+  it('does not say that nothing arrived when it could not look', async () => {
+    await steps();
+    recent = { metrics: 'fail' };
+    await pass(SILENT_AFTER + LOOK_EVERY);
+    expect(title('Waiting for your cluster')).toBeInTheDocument();
   });
 
   it('says when it cannot look, and goes on', async () => {
@@ -319,6 +366,31 @@ describe('the first data', () => {
     expect(screen.getByText('And 2 more.')).toBeInTheDocument();
   });
 
+  it('shows the chat when no question about the data is answered', async () => {
+    broken = true;
+    await open();
+    expect(examples()).toBeVisible();
+    broken = false;
+    await pass(LOOK_EVERY);
+    expect(title('Your data is here, and we found nothing broken')).toBeInTheDocument();
+  });
+
+  it('keeps two environments apart', async () => {
+    answers.environments = [
+      [{ cluster: 'production' }, 1],
+      [{ cluster: 'staging' }, 1],
+    ];
+    answers.crashing = [CRASH, [{ ...CRASH[0], cluster: 'staging' }, 2]];
+    await open();
+    expect(title('“checkout” in “production” keeps crashing')).toBeInTheDocument();
+    expect(title('“checkout” in “staging” keeps crashing')).toBeInTheDocument();
+    const [first] = screen.getAllByRole('link', { name: 'Read its logs' });
+    const panes = new URL(first.getAttribute('href')!, 'http://x').searchParams.get('panes')!;
+    expect(JSON.parse(panes).a.queries[0].expr).toBe(
+      '{namespace="shop", pod="checkout-1", container="checkout", cluster="production"}'
+    );
+  });
+
   it('offers no question when AI is off', async () => {
     answers.crashing = [CRASH];
     sources = [{ id: 'grafana', name: 'Grafana', description: '', status: 'ai-off', access: 'read', tools: [] }];
@@ -331,7 +403,7 @@ describe('the first data', () => {
   it('says how it runs when nothing is broken', async () => {
     get.mockResolvedValue([{ uid: 'telopi-kubernetes-clusters', url: '/d/telopi-kubernetes-clusters/clusters' }]);
     await open();
-    expect(title('Your data is here, and nothing looks broken')).toBeInTheDocument();
+    expect(title('Your data is here, and we found nothing broken')).toBeInTheDocument();
     const facts = screen.getAllByRole('definition').map((d) => d.textContent);
     expect(facts).toEqual(['1', '12', '34%', '3,480']);
     expect(screen.getByRole('link', { name: /See the whole cluster/ })).toHaveAttribute(
@@ -344,6 +416,7 @@ describe('the first data', () => {
     answers.crashing = 'fail';
     await open();
     expect(title('Your data is here')).toBeInTheDocument();
+    expect(screen.queryByText(/We looked for/)).not.toBeInTheDocument();
     expect(screen.getAllByRole('definition')).toHaveLength(4);
   });
 
@@ -361,7 +434,7 @@ describe('the first data', () => {
   it('offers a member no settings', async () => {
     Object.assign(user, { orgRole: 'Editor' });
     await open();
-    expect(title('Your data is here, and nothing looks broken')).toBeInTheDocument();
+    expect(title('Your data is here, and we found nothing broken')).toBeInTheDocument();
     for (const name of [/Choose who gets told/, /Connect another system/, /Invite a colleague/]) {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }

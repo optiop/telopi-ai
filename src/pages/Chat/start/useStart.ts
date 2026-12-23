@@ -32,6 +32,8 @@ export interface Start {
   waiting?: Memory['waiting'];
   arrivedAt?: number;
   sites: Site[];
+  /** False when we could not tell which websites are checked. */
+  sitesKnown: boolean;
   found?: Found;
   dashboards: Record<string, string>;
   /** The last look failed; the page keeps what it showed. */
@@ -53,6 +55,7 @@ export function useStart(active: boolean): Start {
   const [memory, setMemory] = useState<Memory>(recall);
   const [view, setView] = useState<StartView>(memory.done ? 'chat' : 'checking');
   const [sites, setSites] = useState<Site[]>([]);
+  const [sitesKnown, setSitesKnown] = useState(true);
   const [found, setFound] = useState<Found>();
   const [dashboards, setDashboards] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState(false);
@@ -81,14 +84,16 @@ export function useStart(active: boolean): Start {
     const slow = setTimeout(() => setView((v) => (v === 'checking' ? 'chat' : v)), FIRST_LOOK);
 
     const look = async (): Promise<number> => {
-      if (document.hidden) {
-        return LOOK_EVERY;
-      }
       const at = Date.now();
-      const stage = await readStage(at);
+      const [read, checked] = await Promise.all([readStage(at), readSites(at)]);
+      let stage = read;
+      if (stage === 'arrived') {
+        // Somebody who saw the start content or waits knows that it is new; anybody else gets the chat.
+        stage = shown.current || latest.current.waiting ? 'new' : 'unknown';
+      }
       const details =
         stage === 'nothing'
-          ? { sites: await readSites(at) }
+          ? { sites: checked }
           : stage === 'new'
             ? { found: await find(at), dashboards: await readDashboards(DASHBOARDS).catch(() => ({})) }
             : {};
@@ -114,7 +119,10 @@ export function useStart(active: boolean): Start {
         case 'nothing':
           setFailed(false);
           shown.current = true;
-          setSites(details.sites ?? []);
+          if (details.sites) {
+            setSites(details.sites);
+          }
+          setSitesKnown(Boolean(details.sites));
           setView('nothing');
           return LOOK_EVERY;
         case 'new':
@@ -129,16 +137,32 @@ export function useStart(active: boolean): Start {
           return LOOK_AGAIN_EVERY;
       }
     };
+    let running = false;
     const loop = async () => {
-      const next = await look().catch(() => LOOK_EVERY);
+      // A tab in the background asks nothing; it looks when it is shown again.
+      if (running || document.hidden) {
+        return;
+      }
+      running = true;
+      clearTimeout(timer);
+      const next = await look().catch(() => {
+        if (live) {
+          setFailed(true);
+          setView((v) => (v === 'checking' ? 'chat' : v));
+        }
+        return LOOK_EVERY;
+      });
+      running = false;
       clearTimeout(slow);
       if (live && next) {
         timer = setTimeout(loop, next);
       }
     };
+    document.addEventListener('visibilitychange', loop);
     loop();
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', loop);
       clearTimeout(slow);
       clearTimeout(timer);
     };
@@ -149,6 +173,7 @@ export function useStart(active: boolean): Start {
     waiting: memory.waiting,
     arrivedAt: memory.arrivedAt,
     sites,
+    sitesKnown,
     found,
     dashboards,
     failed,

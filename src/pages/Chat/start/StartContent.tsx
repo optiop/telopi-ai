@@ -155,14 +155,15 @@ function Sites({ sites, checks }: { sites: Site[]; checks?: string }) {
 
 function HowToStart({ start }: { start: Start }) {
   const s = useStyles2(getStyles);
-  const hasSites = start.sites.length > 0;
+  // Without an answer about the websites, we do not ask for the first one.
+  const hasSites = start.sites.length > 0 || !start.sitesKnown;
   return (
     <>
       <Head
         title={hasSites ? 'Now look inside your systems' : 'Get your first answer in a minute'}
         text={
           hasSites
-            ? 'Telopi checks your website. Connect a system to also see why something is slow or broken.'
+            ? 'Connect a system to see why something is slow or broken.'
             : 'Your Grafana is ready, but nothing sends to it yet. Start with your website, or connect a system.'
         }
       />
@@ -208,7 +209,8 @@ function Waiting({ start, system, since }: { start: Start; system: System; since
   const s = useStyles2(getStyles);
   const steps = telopiPanelPage(PLACES.find((p) => p.system === system)!.page);
   const minutes = Math.floor((start.now - since) / 60_000);
-  const silent = start.now - since >= SILENT_AFTER;
+  // Not said when we could not look: something may have arrived.
+  const silent = !start.failed && start.now - since >= SILENT_AFTER;
   const age =
     minutes < 120 ? `${minutes} minutes` : minutes < 48 * 60 ? `${Math.floor(minutes / 60)} hours` : 'some days';
   const other = (
@@ -335,7 +337,7 @@ function headline(problems: number, complete: boolean, known: boolean): string {
   if (!known) {
     return 'Your first data is here';
   }
-  return complete ? 'Your data is here, and nothing looks broken' : 'Your data is here';
+  return complete ? 'Your data is here, and we found nothing broken' : 'Your data is here';
 }
 
 function Arrived({ start, aiOff, busy, onAsk }: Props) {
@@ -361,7 +363,11 @@ function Arrived({ start, aiOff, busy, onAsk }: Props) {
         text={
           looking
             ? 'Telopi is looking at what runs there. This takes a minute or two, and the page changes by itself.'
-            : `This is what Telopi found${environment ? ` in “${environment}”` : ''} so far.`
+            : `This is what Telopi found${environment ? ` in “${environment}”` : ''} so far.${
+                known && found.complete && !problems.length
+                  ? ' We looked for apps that keep crashing, nodes that are not ready, full disks and websites that are down.'
+                  : ''
+              }`
         }
       />
       {problems.slice(0, MAX_PROBLEMS).map((p, i) => (

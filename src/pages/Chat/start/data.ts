@@ -27,9 +27,10 @@ const OWN_LOGS = `{service_name=~".+", service_name!="${TEST_SERVICE}"}`;
 
 /**
  * `settled`: there is data from before today. `new`: the first data came within a day.
- * `nothing`: nothing was ever sent. `unknown`: we could not tell.
+ * `arrived`: there is data, but we could not tell since when. `nothing`: nothing was ever sent.
+ * `unknown`: we could not tell.
  */
-export type Stage = 'settled' | 'new' | 'nothing' | 'unknown';
+export type Stage = 'settled' | 'new' | 'arrived' | 'nothing' | 'unknown';
 
 type Params = Record<string, string | number>;
 
@@ -111,13 +112,10 @@ export async function readStage(now = Date.now()): Promise<Stage> {
   if (any(older)) {
     return 'settled';
   }
-  if (!checks.length || failed(older)) {
-    return 'unknown';
-  }
   if (any(recent)) {
-    return 'new';
+    return failed(older) ? 'arrived' : 'new';
   }
-  return failed(recent) ? 'unknown' : 'nothing';
+  return !checks.length || failed(older) || failed(recent) ? 'unknown' : 'nothing';
 }
 
 interface Series {
@@ -259,10 +257,14 @@ function toSites(answers: Record<string, Series[] | undefined>): Site[] {
   }));
 }
 
-/** The websites Telopi checks for the customer: they need nothing connected. */
-export async function readSites(now = Date.now()): Promise<Site[]> {
+/** The websites Telopi checks for the customer: they need nothing connected. Undefined when we could not tell. */
+export async function readSites(now = Date.now()): Promise<Site[] | undefined> {
   const ds = findDataSource('prometheus');
-  return ds ? toSites(await ask(ds.uid, SITE_QUERIES, now)) : [];
+  if (!ds) {
+    return [];
+  }
+  const answers = await ask(ds.uid, SITE_QUERIES, now);
+  return answers.sites && toSites(answers);
 }
 
 const quote = (v: string) => JSON.stringify(v);
@@ -296,7 +298,7 @@ export async function readFindings(now = Date.now()): Promise<Findings> {
       : {},
   ]);
   const answers: Record<string, Series[] | undefined> = { ...m, ...l };
-  if (!Object.keys(answers).length) {
+  if ((prometheus || loki) && !Object.keys(answers).length) {
     throw new Error('no answer');
   }
   const sites = toSites(answers);
@@ -304,25 +306,28 @@ export async function readFindings(now = Date.now()): Promise<Findings> {
   const problems: Problem[] = [];
   // One card for an app, however many copies of it crash.
   const app = (s: Series) => `${s.labels.cluster}/${s.labels.namespace}/${s.labels.container}`;
-  const where = (s: Series) => `the app “${s.labels.container}” in the namespace “${s.labels.namespace}”`;
+  // With more than one environment, each thing says which one it is in.
+  const environments = (answers.environments ?? []).map((s) => s.labels.cluster).filter(Boolean);
+  const inside = (s: Series) => (environments.length > 1 && s.labels.cluster ? ` in “${s.labels.cluster}”` : '');
+  const where = (s: Series) => `the app “${s.labels.container}” in the namespace “${s.labels.namespace}”${inside(s)}`;
   for (const s of firstOf(answers.crashing ?? [], app)) {
     const restarts = numberOf([s]) ?? 0;
     problems.push({
       id: `crashing/${app(s)}`,
-      title: `“${s.labels.container}” keeps crashing`,
+      title: `“${s.labels.container}”${inside(s)} keeps crashing`,
       text:
         restarts > 0
           ? `It was started again ${restarts === 1 ? 'once' : `${restarts} times`}.`
           : 'It stops soon after each start.',
       question: `Why does ${where(s)} keep crashing?`,
       dashboard: 'telopi-kubernetes-pods',
-      logs: `{namespace=${quote(s.labels.namespace)}, pod=${quote(s.labels.pod)}, container=${quote(s.labels.container)}}`,
+      logs: `{namespace=${quote(s.labels.namespace)}, pod=${quote(s.labels.pod)}, container=${quote(s.labels.container)}${inside(s) && `, cluster=${quote(s.labels.cluster)}`}}`,
     });
   }
   for (const s of firstOf(answers.noImage ?? [], app)) {
     problems.push({
       id: `image/${app(s)}`,
-      title: `“${s.labels.container}” cannot start`,
+      title: `“${s.labels.container}”${inside(s)} cannot start`,
       text: 'Kubernetes cannot download its image. The name may be wrong, or a password is missing.',
       question: `Why can Kubernetes not download the image of ${where(s)}?`,
       dashboard: 'telopi-kubernetes-pods',
@@ -331,16 +336,16 @@ export async function readFindings(now = Date.now()): Promise<Findings> {
   for (const s of answers.nodeDown ?? []) {
     problems.push({
       id: `node/${s.labels.cluster}/${s.labels.node}`,
-      title: `The node “${s.labels.node}” is not ready`,
+      title: `The node “${s.labels.node}”${inside(s)} is not ready`,
       text: 'Kubernetes starts nothing new on it.',
-      question: `Why is the node “${s.labels.node}” not ready?`,
+      question: `Why is the node “${s.labels.node}”${inside(s)} not ready?`,
       dashboard: 'telopi-kubernetes-nodes',
     });
   }
   for (const s of answers.diskFull ?? []) {
     problems.push({
       id: `disk/${s.labels.cluster}/${s.labels.instance}/${s.labels.mountpoint}`,
-      title: `A disk of “${s.labels.instance}” is almost full`,
+      title: `A disk of “${s.labels.instance}”${inside(s)} is almost full`,
       text: `“${s.labels.mountpoint}” is ${Math.floor(numberOf([s]) ?? 90)}% full.`,
       question: `Why is the disk “${s.labels.mountpoint}” of the server “${s.labels.instance}” almost full?`,
       dashboard: 'telopi-node-exporter',
@@ -376,7 +381,6 @@ export async function readFindings(now = Date.now()): Promise<Findings> {
     facts.push(count(lines, 'log line in the last hour', 'log lines in the last hour'));
   }
 
-  const environments = (answers.environments ?? []).map((s) => s.labels.cluster).filter(Boolean);
   return {
     environment: environments.length === 1 ? environments[0] : undefined,
     facts,
