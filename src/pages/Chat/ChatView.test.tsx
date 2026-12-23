@@ -4,11 +4,17 @@ import { of, throwError } from 'rxjs';
 import { ChatView, COOLDOWN_SECONDS, waitText } from './ChatView';
 import { EXAMPLES, OFF_TOPIC_PLAIN, OFF_TOPIC_TEXT, answer } from './assistant';
 
+// Questions only; everything about earlier conversations goes to `other` (HistoryPanel.test.tsx).
 const fetch = jest.fn();
+const other = jest.fn();
 const get = jest.fn();
 jest.mock('@grafana/runtime', () => ({
   config: { bootData: { user: { orgRole: 'Viewer', isGrafanaAdmin: false } }, apps: {} },
-  getBackendSrv: () => ({ fetch, get }),
+  getBackendSrv: () => ({
+    fetch: (o: { url: string }) => (o.url.endsWith('/ask') ? fetch(o) : other(o)),
+    get,
+  }),
+  getAppEvents: () => ({ publish: jest.fn() }),
   getDataSourceSrv: () => ({
     getList: ({ type }: { type: string }) => [{ uid: `ds-${type}`, type }],
   }),
@@ -47,6 +53,7 @@ const answered = (text: string, suggestions: unknown[] = []) => of({ status: 200
 beforeEach(() => {
   jest.useFakeTimers();
   fetch.mockReset();
+  other.mockReset().mockReturnValue(throwError(() => ({ status: 404, data: { reason: 'no-history' } })));
   get.mockReset().mockResolvedValue([]);
 });
 afterEach(() => {
@@ -67,6 +74,14 @@ describe('ChatView', () => {
     }
     expect(screen.getByText(/can make mistakes/)).toBeInTheDocument();
     expect(screen.queryByRole('log')).not.toBeInTheDocument();
+  });
+
+  it('shows no History button and no message where there is no history', async () => {
+    render(<ChatView />);
+    await settle();
+    expect(other).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('asks an example question when its chip is clicked', async () => {
@@ -192,6 +207,17 @@ describe('ChatView', () => {
     render(<ChatView />);
     await submit('Show me recent errors');
     expect(screen.getByRole('status')).toHaveTextContent('Please try again in 42 seconds.');
+    expect(screen.getByRole('link', { name: /Search your logs/ })).toBeInTheDocument();
+  });
+
+  it("says when the day's questions are used up, maybe by colleagues", async () => {
+    fetch.mockReturnValue(throwError(() => ({ status: 429, data: { reason: 'rate-limited', retryAfter: 9 * 3600 } })));
+    render(<ChatView />);
+    await submit('Show me recent errors');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "Today's questions to Telopi AI are used up. Please try again in 9 hours."
+    );
+    expect(screen.queryByText(/You can ask again in/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Search your logs/ })).toBeInTheDocument();
   });
 

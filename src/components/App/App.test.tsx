@@ -9,6 +9,7 @@ jest.mock('@grafana/scenes', () => ({
   useSceneApp: () => ({ Component: () => <div>scenes</div> }),
 }));
 jest.mock('../../pages/Chat/chatPage', () => ({ chatPage: {} }));
+jest.mock('../../pages/WhatItCanSee/whatItCanSeePage', () => ({ whatItCanSeePage: {} }));
 
 function Where() {
   return <div data-testid="where">{useLocation().pathname}</div>;
@@ -34,6 +35,7 @@ describe('AppRoutes', () => {
     ['/a/optiop-telopi-app', '/a/optiop-telopi-app/chat'],
     ['/a/optiop-telopi-app/usage', '/a/optiop-telopiusage-app/usage'],
     ['/a/optiop-telopi-app/chat', '/a/optiop-telopi-app/chat'],
+    ['/a/optiop-telopi-app/what-it-can-see', '/a/optiop-telopi-app/what-it-can-see'],
   ])('sends %s to %s', (from, to) => {
     expect(at(from)).toBe(to);
   });

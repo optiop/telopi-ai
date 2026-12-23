@@ -5,7 +5,7 @@ billing, plan, keys, members and connecting sources stay in the Telopi panel
 (`telopi.com/app`, `stage.telopi.com/app` on stage).
 
 It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
-`optiop-telopi-app`, shown in Grafana's menu as **Telopi AI**. Its page is:
+`optiop-telopi-app`, shown in Grafana's menu as **Telopi AI**. Its pages are:
 
 - **Chat**, the default page (`/a/optiop-telopi-app/chat`; the old `/home`
   redirects there): only a chat box that looks like Claude's. Empty, it greets
@@ -17,8 +17,20 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
   each question to the plugin's backend (`POST /ask`), which asks Claude through
   Telopi's API; on anything but a 200 the page falls back to the keyword rules in
   the same file. Either way it only offers the destinations listed there. The API
-  answers each question on its own: the thread lives only in the page's state,
-  and nothing claims the assistant remembers earlier messages. "New chat" clears it.
+  answers each question on its own, and nothing claims the assistant remembers
+  earlier messages. "New chat" empties the thread. **History** opens the person's
+  own earlier conversations in a side panel (`HistoryPanel.tsx`), to open, go on
+  asking in, or delete one or all of. The button is there only where Telopi's API
+  keeps a history for this person: not when it is switched off
+  (`ASSISTANT_HISTORY_DAYS` in optiop/gaas, ADR-0094), not for a visitor or an
+  account made inside Grafana, and not in a Grafana without Telopi.
+- **What it can see** (`/a/optiop-telopi-app/what-it-can-see`): what Telopi AI may
+  look at and do in this Grafana, in the words Telopi's API gives. In a Grafana
+  without Telopi it says "Not available".
+
+No page is `defaultNav` in `plugin.json`: Grafana leaves that one out of the menu.
+The app's bare path opens Chat (`App.tsx`).
+
 **Usage** has its own plugin since PLT-343: `optiop-telopiusage-app` in
 [optiop/telopi-usage](https://github.com/optiop/telopi-usage). This app sends its
 old `/usage` and `/cardinality` paths there, and the API's
@@ -53,12 +65,34 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
   the API's error bodies: a 403 reason other than `ai-not-enabled` becomes
   `forbidden`, and a non-numeric `Retry-After` is dropped.
 
+`pkg/plugin/history.go` serves the rest, from the same API with the same token:
+
+- `GET /chats` (`{chats, days}`), `DELETE /chats`, `GET /chats/{id}` and
+  `DELETE /chats/{id}`: the person's own conversations. Who is asking is the login
+  Grafana gives the backend, sent as `X-Telopi-User`; nothing the browser sends can
+  change it. Links in stored answers pass the same allowlist as new ones. A 404 is
+  `no-history` (hide it) or `not-found` (that conversation is gone);
+- `GET /connections`: what Telopi AI may look at, for visitors too.
+
+`POST /ask` also takes and returns `chat`, the conversation an answer is kept in.
+When a person deletes a conversation while its answer is still on its way, the page
+deletes it once more after the answer came. Telopi's API does not keep such an answer
+(gaas ADR-0094), so this is only for the moments it cannot see and for an older API.
+`src/pages/Chat/deletions.ts` remembers that for as long as the browser tab is open.
+Where the history is gone with the page open (the person left the organization, or it was
+switched off), opening the list, or opening or deleting a conversation, hides the button and
+says "You can no longer see your conversations here". The page says "deleted" only when the
+API answered `204`; any other `404` than `no-history` on a deletion is a failure. An API from
+before `GET /connections` makes "What it can see" say it is not ready yet.
+
 On the Chat page, nothing can be sent while a question is in flight, and the
 send button stays off for 5 seconds after each answer (the note under the box
-says "You can ask again in N seconds"; after a 429, the wait, up to a minute).
+says "You can ask again in N seconds"; after a 429, the wait, up to a minute; no note when the day's questions are used up,
+as the answer says how long).
 The input stops at 300 characters and shows a counter from 250. On 429 the
 answer says "You asked many questions in a short time. Please try again in N
-seconds." with the keyword answers. The model's text is shown as plain text only
+seconds." with the keyword answers, or, for a wait of more than a minute, "Today's
+questions to Telopi AI are used up." The model's text is shown as plain text only
 (no HTML, Markdown or links). When the API declines an unrelated question with
 its fixed text (`OFF_TOPIC_TEXT` in `assistant.ts`, which must match
 optiop/gaas), the chat shows a plain-words version (`OFF_TOPIC_PLAIN`) alone,

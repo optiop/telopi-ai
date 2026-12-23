@@ -30,8 +30,13 @@
       "type": "page",
       "name": "Chat",
       "path": "/a/%PLUGIN_ID%/chat",
-      "addToNav": true,
-      "defaultNav": true
+      "addToNav": true
+    },
+    {
+      "type": "page",
+      "name": "What it can see",
+      "path": "/a/%PLUGIN_ID%/what-it-can-see",
+      "addToNav": true
     }
   ],
   "dependencies": {

@@ -6,10 +6,11 @@ import { PluginPropsContext } from '../../utils/utils.plugin';
 import { prefixRoute } from '../../utils/utils.routing';
 import { MOVED_TO_USAGE, OLD_ROUTES, ROUTES, USAGE_URL } from '../../constants';
 import { chatPage } from '../../pages/Chat/chatPage';
+import { whatItCanSeePage } from '../../pages/WhatItCanSee/whatItCanSeePage';
 
 function getSceneApp() {
   return new SceneApp({
-    pages: [chatPage],
+    pages: [chatPage, whatItCanSeePage],
     urlSyncOptions: {
       updateUrlOnInit: true,
       createBrowserHistorySteps: true,
