@@ -23,6 +23,7 @@ import { useStart } from './start/useStart';
 import { HistoryPanel, PanelNotice } from './HistoryPanel';
 import { runDeletion, watchDeletions } from './deletions';
 import { useConversations } from './useConversations';
+import { DEMO_LINE, isVisitor, useDemo } from './visitor';
 
 interface DashboardHit {
   uid: string;
@@ -408,7 +409,10 @@ export function ChatView() {
   }, []);
 
   // While nothing is connected yet, the page also says how to start (PLT-379).
-  const start = useStart(!turns.length && !opening);
+  // Not for visitors: they have nothing to connect here.
+  const [visitor] = useState(isVisitor);
+  const { checking, demo } = useDemo(visitor);
+  const start = useStart(!visitor && !turns.length && !opening);
 
   const scroller = useRef<HTMLDivElement>(null);
   const lastQuestion = useRef<HTMLDivElement>(null);
@@ -684,13 +688,18 @@ export function ChatView() {
   }
 
   if (!turns.length) {
-    const startShown = start.view === 'nothing' || start.view === 'new';
+    const startShown = !visitor && (start.view === 'nothing' || start.view === 'new');
+    // A visitor never gets the customers' examples, which are about their own bill and plan.
+    // Until the demo answered, hidden examples keep the place, so that nothing moves under the mouse.
+    const waiting = visitor ? checking : start.view === 'checking';
+    const examples = visitor && !waiting ? (demo?.questions ?? []) : EXAMPLES;
     return (
       <div className={s.root}>
         {historyButton && <div className={s.topBar}>{historyButton}</div>}
         <div className={cx(s.empty, startShown && s.emptyWithStart)}>
           <Mark large />
           <h1 className={s.greeting}>How can I help you today?</h1>
+          {(demo || checking) && <p className={cx(s.demoLine, checking && s.waiting)}>{demo?.line ?? DEMO_LINE.en}</p>}
           {aiOff && (
             <div className={s.column}>
               <Alert title="AI is off for your organization" severity="info" bottomSpacing={0}>
@@ -709,17 +718,15 @@ export function ChatView() {
             </div>
           ) : (
             // They keep their place while the page finds out whether they fit.
-            <div
-              className={cx(s.chips, start.view === 'checking' && s.chipsWaiting)}
-              aria-label="Example questions"
-              role="group"
-            >
-              {EXAMPLES.map((e) => (
-                <button key={e} type="button" className={s.chip} disabled={busy} onClick={() => send(e)}>
-                  {e}
-                </button>
-              ))}
-            </div>
+            examples.length > 0 && (
+              <div className={cx(s.chips, waiting && s.waiting)} aria-label="Example questions" role="group">
+                {examples.map((e) => (
+                  <button key={e} type="button" className={s.chip} disabled={busy} onClick={() => send(e)}>
+                    {e}
+                  </button>
+                ))}
+              </div>
+            )
           )}
         </div>
         {overlays}
@@ -788,7 +795,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     minHeight: 480,
   }),
   emptyWithStart: css({ justifyContent: 'flex-start', paddingBottom: theme.spacing(6) }),
-  chipsWaiting: css({ visibility: 'hidden' }),
+  waiting: css({ visibility: 'hidden' }),
   greeting: css({
     margin: 0,
     textAlign: 'center',
@@ -796,6 +803,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     fontWeight: theme.typography.fontWeightRegular,
     color: theme.colors.text.primary,
   }),
+  demoLine: css({ margin: 0, textAlign: 'center', color: theme.colors.text.secondary }),
   chips: css({
     display: 'flex',
     flexWrap: 'wrap',
