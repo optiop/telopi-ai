@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+Alerts with what Telopi AI found (PLT-318):
+
+- **Alerts and findings**, a new page in the menu, lists the alerts of the last 30 days with
+  what Telopi AI found out about each, or why it did not look. One alert opens with the whole
+  finding: the likely cause, how sure it is, what it saw and what to do.
+- The page only reads. Opening it starts no investigation and takes no AI units.
+- It needs a platform release with optiop/gaas#1451, and what 0.7.0 needs. Give a Grafana this
+  version only after both: until then the pages say they are not ready.
+
 ## 0.7.0 (unreleased)
 
 Connect your systems from Grafana (PLT-382):

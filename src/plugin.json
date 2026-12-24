@@ -34,6 +34,12 @@
     },
     {
       "type": "page",
+      "name": "Alerts and findings",
+      "path": "/a/%PLUGIN_ID%/alerts",
+      "addToNav": true
+    },
+    {
+      "type": "page",
       "name": "What it can see",
       "path": "/a/%PLUGIN_ID%/what-it-can-see",
       "addToNav": true

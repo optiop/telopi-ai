@@ -8,6 +8,7 @@ jest.mock('@grafana/scenes', () => ({
   SceneApp: jest.fn(),
   useSceneApp: () => ({ Component: () => <div>scenes</div> }),
 }));
+jest.mock('../../pages/Alerts/AlertsPage', () => ({ AlertsPage: () => <div>alerts</div> }));
 jest.mock('../../pages/Chat/chatPage', () => ({ chatPage: {} }));
 jest.mock('../../pages/Connect/ConnectPage', () => ({ ConnectPage: () => <div>connect</div> }));
 jest.mock('../../pages/WhatItCanSee/whatItCanSeePage', () => ({ whatItCanSeePage: {} }));
@@ -39,6 +40,20 @@ describe('AppPages', () => {
     ['/a/optiop-telopi-app/what-it-can-see', '/a/optiop-telopi-app/what-it-can-see'],
   ])('sends %s to %s', (from, to) => {
     expect(at(from)).toBe(to);
+  });
+
+  it.each(['', '/ab12-1766484540'])('shows Alerts%s, also where Grafana gives it its own route', (rest) => {
+    for (const route of ['/a/optiop-telopi-app/*', '/a/optiop-telopi-app/alerts/*']) {
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[`/a/optiop-telopi-app/alerts${rest}`]}>
+          <Routes>
+            <Route path={route} element={<AppPages />} />
+          </Routes>
+        </MemoryRouter>
+      );
+      expect(screen.getByText('alerts')).toBeVisible();
+      unmount();
+    }
   });
 
   it.each(['', '/keys', '/integrations/mysql'])(
