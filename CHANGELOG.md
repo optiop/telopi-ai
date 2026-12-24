@@ -24,6 +24,15 @@ Connect your systems from Grafana (PLT-382):
   optiop/gaas). Give a Grafana this version only after that: the menu entry comes with the
   version, and until the switch is on the page says it is not ready.
 
+## 0.6.1 (unreleased)
+
+For visitors of Telopi's live demo, who have no login (PLT-332):
+
+- The empty chat says that it is a live demo and offers the same questions as the demo's first
+  screen, no longer the customers' ones about their bill and plan. English and German.
+- It reads them from the demo's `/start/questions.json`. A Grafana open to visitors without that
+  file shows no examples. Nothing changes for anybody with a login.
+
 ## 0.6.0 (2026-12-23)
 
 Earlier conversations, and what Telopi AI can see (PLT-354,
