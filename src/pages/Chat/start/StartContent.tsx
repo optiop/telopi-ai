@@ -3,9 +3,11 @@ import { css } from '@emotion/css';
 import { GrafanaTheme2, IconName, locationUtil } from '@grafana/data';
 import { config } from '@grafana/runtime';
 import { Button, Icon, LinkButton, useStyles2 } from '@grafana/ui';
+import { ROUTES } from '../../../constants';
 import { findDataSource } from '../../../dataSources';
 import { exploreUrl } from '../../../explore';
-import { PanelPage, demoUrl, telopiPanelPage, telopiPanelUrl } from '../../../telopiPanel';
+import { demoUrl, telopiPanelPage, telopiPanelUrl } from '../../../telopiPanel';
+import { prefixRoute } from '../../../utils/utils.routing';
 import { Fact, Problem, Site } from './data';
 import { System } from './memory';
 import { Found, Start } from './useStart';
@@ -17,14 +19,14 @@ export const STILL_LOOKING = 3 * 60 * 1000;
 /** Problems shown as cards; the rest is counted. */
 const MAX_PROBLEMS = 3;
 
-const PLACES: Array<{ system: System; icon: IconName; title: string; text: string; size: string; page: PanelPage }> = [
+const PLACES: Array<{ system: System; icon: IconName; title: string; text: string; size: string; page: string }> = [
   {
     system: 'server',
     icon: 'database',
     title: 'A server',
     text: 'A Linux machine, your own or in the cloud. See its load, memory and disks.',
     size: '1 command',
-    page: 'connect/linux',
+    page: 'linux',
   },
   {
     system: 'cluster',
@@ -32,7 +34,7 @@ const PLACES: Array<{ system: System; icon: IconName; title: string; text: strin
     title: 'A Kubernetes cluster',
     text: 'See every node and pod, and read their logs.',
     size: 'A few commands',
-    page: 'connect/kubernetes',
+    page: 'kubernetes',
   },
   {
     system: 'docker',
@@ -40,19 +42,21 @@ const PLACES: Array<{ system: System; icon: IconName; title: string; text: strin
     title: 'Docker',
     text: 'See how busy the machine is that runs it.',
     size: 'A few commands',
-    page: 'connect/docker',
+    page: 'docker',
   },
 ];
 
 const NAMES: Record<System, string> = { server: 'server', cluster: 'cluster', docker: 'Docker machine' };
 
 const internal = (path: string) => locationUtil.assureBaseUrl(path);
+/** An address inside Connect: `keys`, `linux` or `integrations/mysql`. */
+export const connectUrl = (path = '') => internal(prefixRoute(ROUTES.Connect) + (path && `/${path}`));
 
 /**
  * Who may connect a system and change settings in Telopi: owners and admins, who are the Admins
  * of their Grafana. Only what is offered here depends on it; Telopi checks it again.
  */
-function mayConnect(): boolean {
+export function mayConnect(): boolean {
   const user = config.bootData.user;
   return user.isGrafanaAdmin || user.orgRole === 'Admin';
 }
@@ -67,7 +71,7 @@ function Head({ title, text }: { title: string; text?: ReactNode }) {
   );
 }
 
-/** A button that opens Telopi or the demo in a new tab. */
+/** A button that opens Connect, Telopi or the demo in a new tab, so this page keeps waiting for the data. */
 function OutButton({ href, primary, children, onClick }: OutProps & { primary?: boolean }) {
   return (
     <LinkButton
@@ -190,7 +194,7 @@ function HowToStart({ start }: { start: Start }) {
               <h4 className={s.placeTitle}>{p.title}</h4>
               <p className={s.placeText}>{p.text}</p>
               <p className={s.small}>{p.size}</p>
-              <OutLink href={telopiPanelPage(p.page)} onClick={() => start.wait(p.system)}>
+              <OutLink href={connectUrl(p.page)} onClick={() => start.wait(p.system)}>
                 Show me how<span className="sr-only">: {p.title}</span>
               </OutLink>
             </section>
@@ -207,7 +211,7 @@ function HowToStart({ start }: { start: Start }) {
 
 function Waiting({ start, system, since }: { start: Start; system: System; since: number }) {
   const s = useStyles2(getStyles);
-  const steps = telopiPanelPage(PLACES.find((p) => p.system === system)!.page);
+  const steps = connectUrl(PLACES.find((p) => p.system === system)!.page);
   const minutes = Math.floor((start.now - since) / 60_000);
   // Not said when we could not look: something may have arrived.
   const silent = !start.failed && start.now - since >= SILENT_AFTER;
@@ -243,7 +247,7 @@ function Waiting({ start, system, since }: { start: Start; system: System; since
           <p className={s.strong}>The password</p>
           <p className={s.muted}>
             A wrong password is refused, and nothing arrives. Run the step with the password again, or{' '}
-            <a className={s.link} href={telopiPanelUrl('keys')} target="_blank" rel="noreferrer">
+            <a className={s.link} href={connectUrl('keys')} target="_blank" rel="noreferrer">
               make a new key
             </a>
             .
@@ -411,7 +415,7 @@ function Arrived({ start, aiOff, busy, onAsk }: Props) {
         </a>
         {mayConnect() && (
           <>
-            <OutLink href={telopiPanelUrl('connect')}>Connect another system</OutLink>
+            <OutLink href={connectUrl()}>Connect another system</OutLink>
             <OutLink href={telopiPanelUrl('settings')}>Invite a colleague</OutLink>
           </>
         )}

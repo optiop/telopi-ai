@@ -1,9 +1,8 @@
 name: Create Plugin Update
 
 on:
+  # By hand only: the monthly run needs the secret GH_PAT_TOKEN, and we have none.
   workflow_dispatch:
-  schedule:
-    - cron: '0 0 1 * *' # run once a month on the 1st day
 
 # To use this workflow please create a fine-grained personal access token for your repository with:
 # `contents: read and write`
@@ -14,7 +13,7 @@ jobs:
   release:
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
-      - uses: grafana/plugin-actions/create-plugin-update@create-plugin-update/v2.1.1
+      - uses: grafana/plugin-actions/create-plugin-update@create-plugin-update/v3.0.0
         with:
           # Make sure to save the token in your repository secrets as `GH_PAT_TOKEN`
           token: ${{ secrets.GH_PAT_TOKEN }}

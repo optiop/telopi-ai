@@ -4,7 +4,9 @@ export const PLUGIN_BASE_URL = `/a/${pluginJson.id}`;
 
 export enum ROUTES {
   Chat = 'chat',
+  Alerts = 'alerts',
   WhatItCanSee = 'what-it-can-see',
+  Connect = 'connect',
 }
 
 /** Paths of earlier versions inside this app, sent on to the page that replaced them. */

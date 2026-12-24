@@ -26,9 +26,43 @@ It is a [Grafana Scenes](https://grafana.com/developers/scenes) app plugin,
   account made inside Grafana, and not in a Grafana without Telopi.
   While the customer's Grafana is new, the start content stands under the question
   box (below, "A new customer's Grafana").
+- **Alerts and findings** (`/a/optiop-telopi-app/alerts`): this Grafana's alerts with what
+  Telopi AI found about each (below).
 - **What it can see** (`/a/optiop-telopi-app/what-it-can-see`): what Telopi AI may
   look at and do in this Grafana, in the words Telopi's API gives. In a Grafana
   without Telopi it says "Not available".
+- **Connect** (`/a/optiop-telopi-app/connect`): how to send data here (below).
+
+### Connect
+
+`src/pages/Connect/` (PLT-382, ADR-0101 in optiop/gaas; design: page "PLT-382" in Figma)
+has three tabs: **Add a system** (a Linux server, a Kubernetes cluster, Docker, and what is
+connected), **Integrations** and **Ingest keys**. The page at Telopi sends people back to
+`/a/optiop-telopi-app/connect`, so that path must stay.
+
+It shows what Telopi's API gives and changes nothing itself. A button that makes,
+replaces, switches off, switches on or deletes a key asks the API for a link and opens it
+in a new tab: a page at telopi.com where the person signs in and confirms. The password,
+and the command with it, are shown only there. Which buttons a person sees follows their
+role in Grafana; whether they may is decided at Telopi. "Connected", and "Data arrives" on
+the steps, are read from Mimir in the browser with the person's own rights. Where the API
+has Connect switched off, the page says so and links to Connect at Telopi.
+
+### Alerts and findings
+
+`src/pages/Alerts/` (PLT-318, ADR-0092 in optiop/gaas; design: page "PLT-318 Alerts and
+findings" in Figma) lists what fires now and what fired in the last 30 days. Each alert has
+its own address, `/alerts/<fingerprint>-<start in seconds>`, with the whole finding.
+
+- Only members of the organization who came in through Telopi's sign-in see it; Telopi's API
+  decides that.
+- It only reads, so it takes no AI units. What takes one (asking again) is a link to
+  Telopi and says so. While the page is seen it reads again every minute, and every 30
+  seconds while Telopi AI is looking at an alert.
+- A finding is shown as plain text with headings, lists and code (`answer.ts`). Links,
+  pictures and HTML in it stay text: a customer's log line can end up in an answer.
+- "New ones come on ..." shows only when the API gives a `next_month` for the month the alert
+  fired in, so a plan whose AI units do not come again promises none.
 
 ### A new customer's Grafana
 
@@ -95,11 +129,18 @@ the resource route `POST /api/plugins/optiop-telopi-app/resources/ask`:
 
 `pkg/plugin/history.go` serves the rest, from the same API with the same token:
 
+- `GET /connect/platforms`, `/connect/integrations`, `/connect/keys` and
+  `POST /connect/links`: what the page Connect shows, and a link to the page at Telopi
+  that asks for a confirmation. Only an address at telopi.com is passed on
+  (`pkg/plugin/connect.go`);
 - `GET /chats` (`{chats, days}`), `DELETE /chats`, `GET /chats/{id}` and
   `DELETE /chats/{id}`: the person's own conversations. Who is asking is the login
   Grafana gives the backend, sent as `X-Telopi-User`; nothing the browser sends can
   change it. Links in stored answers pass the same allowlist as new ones. A 404 is
   `no-history` (hide it) or `not-found` (that conversation is gone);
+- `GET /alerts` and `GET /findings/{id}`: the page Alerts and findings
+  (`pkg/plugin/alerts.go`). `403 not-a-member` for a visitor or somebody who is no member;
+  `404` for the list means an API from before the page;
 - `GET /connections`: what Telopi AI may look at, for visitors too.
 
 `POST /ask` also takes and returns `chat`, the conversation an answer is kept in.
