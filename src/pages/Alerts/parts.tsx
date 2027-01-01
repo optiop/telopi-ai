@@ -1,7 +1,8 @@
 import React, { Fragment, ReactNode } from 'react';
 import { css, cx } from '@emotion/css';
-import { GrafanaTheme2, IconName, locationUtil } from '@grafana/data';
+import { GrafanaTheme2, IconName, dateTimeFormat, locationUtil } from '@grafana/data';
 import { Icon, useStyles2 } from '@grafana/ui';
+import { TenantAlert } from '../../alerts';
 import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 
@@ -14,6 +15,26 @@ export const alertsUrl = (key = '') => internal(prefixRoute(ROUTES.Alerts) + (ke
 export function rulesUrl(name?: string): string {
   const search = name ? `?search=${encodeURIComponent(`rule:"${name.replace(/"/g, '')}"`)}` : '';
   return internal(`/alerting/list${search}`);
+}
+
+/** The Services dashboard with one service, from an hour before the alert until it was over. */
+export function serviceUrl({ startsAt, endsAt }: TenantAlert, service: string): string {
+  const q = new URLSearchParams({
+    'var-service': service,
+    from: String(Date.parse(startsAt) - 60 * 60 * 1000),
+    to: endsAt ? String(Date.parse(endsAt)) : 'now',
+  });
+  return internal(`/d/telopi-services?${q}`);
+}
+
+/** The chat with a question about the alert filled in, for the person to send. Telopi AI does not know their time zone. */
+export function askUrl({ name, firing, startsAt }: TenantAlert, subject?: string): string {
+  const at = dateTimeFormat(startsAt, { timeZone: 'utc', format: 'D MMMM, HH:mm' });
+  const about = subject ? ` for ${subject}` : '';
+  const q = firing
+    ? `Why is the alert "${name}" firing${about}? It started on ${at} UTC.`
+    : `Why did the alert "${name}" fire${about} on ${at} UTC?`;
+  return internal(`${prefixRoute(ROUTES.Chat)}?${new URLSearchParams({ q })}`);
 }
 
 export function Badge({
@@ -164,6 +185,7 @@ export const getStyles = (theme: GrafanaTheme2) => ({
     color: theme.colors.text.link,
     '&:hover': { textDecoration: 'underline' },
   }),
+  actions: css({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1), marginTop: theme.spacing(2) }),
   links: css({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1.5, 3) }),
   say: css({ display: 'flex', alignItems: 'flex-start', gap: theme.spacing(1.5), padding: theme.spacing(2.5) }),
   sayTitle: css({ margin: 0, fontSize: theme.typography.base.fontSize, lineHeight: theme.typography.base.lineHeight }),

@@ -296,6 +296,34 @@ describe('one alert', () => {
     expect(screen.getByText('You can no longer see this')).toBeVisible();
   });
 
+  it('leads to the service on the dashboard and to a question, which it does not ask', async () => {
+    backend([alert({ status: 'resolved', ends_at: '2026-12-23T10:15:00Z' })]);
+    await show(`/${KEY}`);
+    const link = (name: string) => new URL(screen.getByRole('link', { name }).getAttribute('href')!, 'http://x');
+    const dashboard = link('Open checkout on the dashboard');
+    expect(dashboard.pathname).toBe('/d/telopi-services');
+    expect(Object.fromEntries(dashboard.searchParams)).toEqual({
+      'var-service': 'checkout',
+      from: String(Date.parse('2026-12-23T09:09:00Z')),
+      to: String(Date.parse('2026-12-23T10:15:00Z')),
+    });
+    const chat = link('Ask Telopi AI about this alert');
+    expect(chat.pathname).toBe('/a/optiop-telopi-app/chat');
+    expect(chat.searchParams.get('q')).toBe(
+      'Why did the alert "Slow responses" fire for checkout on 23 December, 10:09 UTC?'
+    );
+  });
+
+  it('offers no service where the alert is about a website', async () => {
+    backend([alert({ labels: { site: 'shop.example.com' } })]);
+    await show(`/${KEY}`);
+    expect(screen.queryByRole('link', { name: /on the dashboard/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ask Telopi AI about this alert' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('shop.example.com')
+    );
+  });
+
   it('says that asking again takes an AI unit', async () => {
     backend([alert({ finding: finding({ status: 'failed', cause: '' }) })]);
     await show(`/${KEY}`);

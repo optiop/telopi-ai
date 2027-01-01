@@ -378,7 +378,10 @@ async function deleteIfUnwanted(chat: string, deletedSince: (chat: string) => Pr
 
 export function ChatView() {
   const s = useStyles2(getStyles);
-  const [text, setText] = useState('');
+  // A link can bring a question (an alert's page does). It is filled in, never sent: sending takes an AI unit.
+  const [text, setText] = useState(() =>
+    (new URLSearchParams(window.location.search).get('q') ?? '').slice(0, MAX_QUESTION)
+  );
   const [turns, setTurns] = useState<Turn[]>([]);
   const [focusKey, setFocusKey] = useState(0);
   const [remaining, startCooldown] = useCooldown();

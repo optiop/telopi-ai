@@ -260,6 +260,15 @@ describe('ChatView', () => {
     expect(screen.getByLabelText('Characters used')).toHaveTextContent('300/300');
   });
 
+  it('fills in the question a link brings, shortened, and does not send it', async () => {
+    window.history.pushState({}, '', `/?q=${'a'.repeat(400)}`);
+    render(<ChatView />);
+    await settle();
+    window.history.pushState({}, '', '/');
+    expect(input()).toHaveValue('a'.repeat(300));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('starts over with "New chat"', async () => {
     fetch.mockReturnValue(answered('An answer.'));
     render(<ChatView />);

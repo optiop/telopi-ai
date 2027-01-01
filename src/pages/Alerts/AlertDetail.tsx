@@ -4,7 +4,7 @@ import { Confidence, Finding, TenantAlert, TenantAlerts, readFinding, underWay }
 import { telopiPanelPage } from '../../telopiPanel';
 import { when, whenAlone } from '../../when';
 import { Block, readAnswer } from './answer';
-import { Badge, PageLink, Say, StateBadge, Words, alertsUrl, getStyles, rulesUrl } from './parts';
+import { Badge, PageLink, Say, StateBadge, Words, alertsUrl, askUrl, getStyles, rulesUrl, serviceUrl } from './parts';
 import { Loading } from './Loading';
 import { useLoaded } from './useLoaded';
 import { about, duration, nextUnits, standsIn } from './words';
@@ -256,6 +256,7 @@ export function AlertDetail({ alert, list }: { alert: TenantAlert; list: TenantA
       : []),
     ...(subject ? [subject] : []),
   ];
+  const service = alert.labels.service || alert.labels.service_name;
   const own = alert.finding?.status === 'succeeded' && alert.notInvestigated !== 'recent' ? alert.finding : undefined;
   return (
     <>
@@ -272,6 +273,16 @@ export function AlertDetail({ alert, list }: { alert: TenantAlert; list: TenantA
           </div>
         ))}
       </dl>
+      <div className={s.actions}>
+        {service && (
+          <LinkButton icon="apps" href={serviceUrl(alert, service)}>
+            {`Open ${service} on the dashboard`}
+          </LinkButton>
+        )}
+        <LinkButton variant="secondary" icon="ai-sparkle" href={askUrl(alert, subject?.[1])}>
+          Ask Telopi AI about this alert
+        </LinkButton>
+      </div>
       <div className={s.stack}>
         {own && standsIn(alert) && (
           <Say icon="info-circle" tone="info" title="This is about another alert of the same rule">
