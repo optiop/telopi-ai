@@ -91,14 +91,14 @@ export function ButtonLink({
   children,
 }: {
   href: string;
-  icon: IconName;
+  icon?: IconName;
   variant?: 'primary' | 'secondary';
   children: string;
 }) {
   const s = useStyles2(getButtonStyles);
   return (
     <a className={cx(s.button, s[variant])} href={href}>
-      <Icon name={icon} aria-hidden="true" />
+      {icon && <Icon name={icon} aria-hidden="true" />}
       {children}
     </a>
   );

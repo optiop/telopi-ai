@@ -410,17 +410,20 @@ describe('the first data', () => {
 
   it('keeps two environments apart', async () => {
     answers.environments = [
-      [{ cluster: 'production' }, 1],
+      [{ cluster: 'R&D' }, 1],
       [{ cluster: 'staging' }, 1],
     ];
-    answers.crashing = [CRASH, [{ ...CRASH[0], cluster: 'staging' }, 2]];
+    answers.crashing = [
+      [{ ...CRASH[0], cluster: 'R&D' }, CRASH[1]],
+      [{ ...CRASH[0], cluster: 'staging' }, 2],
+    ];
     await open();
-    expect(title('“checkout” in “production” keeps crashing')).toBeInTheDocument();
+    expect(title('“checkout” in “R&D” keeps crashing')).toBeInTheDocument();
     expect(title('“checkout” in “staging” keeps crashing')).toBeInTheDocument();
     const [first] = screen.getAllByRole('link', { name: 'Read its logs' });
     const panes = new URL(first.getAttribute('href')!, 'http://x').searchParams.get('panes')!;
     expect(JSON.parse(panes).a.queries[0].expr).toBe(
-      '{namespace="shop", pod="checkout-1", container="checkout", cluster="production"}'
+      '{namespace="shop", pod="checkout-1", container="checkout", cluster="R&D"}'
     );
   });
 
