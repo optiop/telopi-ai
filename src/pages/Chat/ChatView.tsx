@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { css, cx, keyframes } from '@emotion/css';
 import { AppEvents, GrafanaTheme2, locationUtil } from '@grafana/data';
-import { config, getAppEvents, getBackendSrv } from '@grafana/runtime';
+import { config, getAppEvents, getBackendSrv, locationService } from '@grafana/runtime';
 import { Alert, Button, ConfirmModal, Icon, TextArea, useStyles2 } from '@grafana/ui';
 import { Destination, EXAMPLES, MAX_QUESTION, OFF_TOPIC_PLAIN, Reply, Suggestion, ask, searchTerms } from './assistant';
 import { findDataSource } from '../../dataSources';
@@ -378,7 +378,16 @@ async function deleteIfUnwanted(chat: string, deletedSince: (chat: string) => Pr
 
 export function ChatView() {
   const s = useStyles2(getStyles);
-  const [text, setText] = useState('');
+  // A link can bring a question (an alert's page does). It is filled in, never sent: sending takes an AI unit.
+  const [text, setText] = useState(() =>
+    (new URLSearchParams(window.location.search).get('q') ?? '').slice(0, MAX_QUESTION)
+  );
+  // Once: a reload, or Back, must not offer a question again that was sent.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('q')) {
+      locationService.partial({ q: null }, true);
+    }
+  }, []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [focusKey, setFocusKey] = useState(0);
   const [remaining, startCooldown] = useCooldown();

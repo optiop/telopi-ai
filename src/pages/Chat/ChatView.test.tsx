@@ -14,6 +14,7 @@ jest.mock('@grafana/runtime', () => ({
     fetch: (o: { url: string }) => (o.url.endsWith('/ask') ? fetch(o) : other(o)),
     get,
   }),
+  locationService: { partial: () => window.history.replaceState({}, '', '/') },
   getAppEvents: () => ({ publish: jest.fn() }),
   getDataSourceSrv: () => ({
     getList: ({ type }: { type: string }) => [{ uid: `ds-${type}`, type }],
@@ -258,6 +259,18 @@ describe('ChatView', () => {
     fireEvent.change(input(), { target: { value: 'x'.repeat(350) } });
     expect(input().value).toHaveLength(300);
     expect(screen.getByLabelText('Characters used')).toHaveTextContent('300/300');
+  });
+
+  it('fills in the question a link brings, shortened, and does not send it', async () => {
+    window.history.pushState({}, '', `/?q=${'a'.repeat(400)}`);
+    render(<ChatView />);
+    await settle();
+    expect(input()).toHaveValue('a'.repeat(300));
+    expect(fetch).not.toHaveBeenCalled();
+    cleanup();
+    render(<ChatView />);
+    await settle();
+    expect(input()).toHaveValue('');
   });
 
   it('starts over with "New chat"', async () => {

@@ -1,7 +1,8 @@
 import React, { Fragment, ReactNode } from 'react';
 import { css, cx } from '@emotion/css';
-import { GrafanaTheme2, IconName, locationUtil } from '@grafana/data';
+import { GrafanaTheme2, IconName, dateTimeFormat, locationUtil } from '@grafana/data';
 import { Icon, useStyles2 } from '@grafana/ui';
+import { TenantAlert } from '../../alerts';
 import { ROUTES } from '../../constants';
 import { prefixRoute } from '../../utils/utils.routing';
 
@@ -14,6 +15,28 @@ export const alertsUrl = (key = '') => internal(prefixRoute(ROUTES.Alerts) + (ke
 export function rulesUrl(name?: string): string {
   const search = name ? `?search=${encodeURIComponent(`rule:"${name.replace(/"/g, '')}"`)}` : '';
   return internal(`/alerting/list${search}`);
+}
+
+/** The Services dashboard with one service, from an hour before the alert until it was over. */
+export function serviceUrl({ startsAt, endsAt }: TenantAlert, service: string): string {
+  const q = new URLSearchParams({
+    'var-service': service,
+    from: String(Date.parse(startsAt) - 60 * 60 * 1000),
+    to: endsAt ? String(Date.parse(endsAt)) : 'now',
+  });
+  return internal(`/d/telopi-services?${q}`);
+}
+
+/** The chat with a question about the alert filled in, for the person to send. Telopi AI does not know their time zone. */
+export function askUrl({ name, firing, startsAt }: TenantAlert, subject?: string): string {
+  const at = dateTimeFormat(startsAt, { timeZone: 'utc', format: 'D MMMM, HH:mm' });
+  // Both fit in the chat's 300 characters with the time after them.
+  const short = (t: string) => (t.length > 100 ? `${t.slice(0, 99)}…` : t);
+  const about = subject ? ` for ${short(subject)}` : '';
+  const q = firing
+    ? `Why is the alert "${short(name)}" firing${about}? It started on ${at} UTC.`
+    : `Why did the alert "${short(name)}" fire${about} on ${at} UTC?`;
+  return internal(`${prefixRoute(ROUTES.Chat)}?${new URLSearchParams({ q })}`);
 }
 
 export function Badge({
@@ -56,6 +79,53 @@ export function PageLink({ href, out, children }: { href: string; out?: boolean;
     </a>
   );
 }
+
+/**
+ * A link that looks like a button. Not Grafana's LinkButton: that one decodes the whole address,
+ * so a name with & or # in it would be cut there.
+ */
+export function ButtonLink({
+  href,
+  icon,
+  variant = 'primary',
+  children,
+}: {
+  href: string;
+  icon?: IconName;
+  variant?: 'primary' | 'secondary';
+  children: string;
+}) {
+  const s = useStyles2(getButtonStyles);
+  return (
+    <a className={cx(s.button, s[variant])} href={href}>
+      {icon && <Icon name={icon} aria-hidden="true" />}
+      {children}
+    </a>
+  );
+}
+
+const getButtonStyles = (theme: GrafanaTheme2) => ({
+  button: css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    minHeight: theme.spacing(theme.components.height.md),
+    padding: theme.spacing(0.5, 2),
+    borderRadius: theme.shape.radius.default,
+    fontWeight: theme.typography.fontWeightMedium,
+    '&:focus-visible': { outline: `2px solid ${theme.colors.primary.main}`, outlineOffset: '2px' },
+  }),
+  primary: css({
+    background: theme.colors.primary.main,
+    color: theme.colors.primary.contrastText,
+    '&:hover': { background: theme.colors.primary.shade, color: theme.colors.primary.contrastText },
+  }),
+  secondary: css({
+    background: theme.colors.secondary.main,
+    color: theme.colors.secondary.contrastText,
+    '&:hover': { background: theme.colors.secondary.shade, color: theme.colors.secondary.contrastText },
+  }),
+});
 
 /** Plain text, but for `code` and **bold**. */
 export function Words({ children }: { children: string }) {
@@ -164,6 +234,7 @@ export const getStyles = (theme: GrafanaTheme2) => ({
     color: theme.colors.text.link,
     '&:hover': { textDecoration: 'underline' },
   }),
+  actions: css({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1), marginTop: theme.spacing(2) }),
   links: css({ display: 'flex', flexWrap: 'wrap', gap: theme.spacing(1.5, 3) }),
   say: css({ display: 'flex', alignItems: 'flex-start', gap: theme.spacing(1.5), padding: theme.spacing(2.5) }),
   sayTitle: css({ margin: 0, fontSize: theme.typography.base.fontSize, lineHeight: theme.typography.base.lineHeight }),

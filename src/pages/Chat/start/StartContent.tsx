@@ -8,6 +8,7 @@ import { findDataSource } from '../../../dataSources';
 import { exploreUrl } from '../../../explore';
 import { demoUrl, telopiPanelPage, telopiPanelUrl } from '../../../telopiPanel';
 import { prefixRoute } from '../../../utils/utils.routing';
+import { ButtonLink } from '../../Alerts/parts';
 import { Fact, Problem, Site } from './data';
 import { System } from './memory';
 import { Found, Start } from './useStart';
@@ -302,9 +303,9 @@ function ProblemCard({ problem, lastLine, dashboards, aiOff, busy, onAsk }: Prob
             </Button>
           )}
           {loki && problem.logs && (
-            <LinkButton variant="secondary" href={internal(exploreUrl(loki.uid, problem.logs))}>
+            <ButtonLink variant="secondary" href={internal(exploreUrl(loki.uid, problem.logs))}>
               Read its logs
-            </LinkButton>
+            </ButtonLink>
           )}
           {!loki && dashboard && (
             <LinkButton variant="secondary" href={internal(dashboard)}>
