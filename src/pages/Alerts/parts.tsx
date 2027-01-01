@@ -30,10 +30,12 @@ export function serviceUrl({ startsAt, endsAt }: TenantAlert, service: string): 
 /** The chat with a question about the alert filled in, for the person to send. Telopi AI does not know their time zone. */
 export function askUrl({ name, firing, startsAt }: TenantAlert, subject?: string): string {
   const at = dateTimeFormat(startsAt, { timeZone: 'utc', format: 'D MMMM, HH:mm' });
-  const about = subject ? ` for ${subject}` : '';
+  // Both fit in the chat's 300 characters with the time after them.
+  const short = (t: string) => (t.length > 100 ? `${t.slice(0, 99)}…` : t);
+  const about = subject ? ` for ${short(subject)}` : '';
   const q = firing
-    ? `Why is the alert "${name}" firing${about}? It started on ${at} UTC.`
-    : `Why did the alert "${name}" fire${about} on ${at} UTC?`;
+    ? `Why is the alert "${short(name)}" firing${about}? It started on ${at} UTC.`
+    : `Why did the alert "${short(name)}" fire${about} on ${at} UTC?`;
   return internal(`${prefixRoute(ROUTES.Chat)}?${new URLSearchParams({ q })}`);
 }
 
@@ -77,6 +79,53 @@ export function PageLink({ href, out, children }: { href: string; out?: boolean;
     </a>
   );
 }
+
+/**
+ * A link that looks like a button. Not Grafana's LinkButton: that one decodes the whole address,
+ * so a name with & or # in it would be cut there.
+ */
+export function ButtonLink({
+  href,
+  icon,
+  variant = 'primary',
+  children,
+}: {
+  href: string;
+  icon: IconName;
+  variant?: 'primary' | 'secondary';
+  children: string;
+}) {
+  const s = useStyles2(getButtonStyles);
+  return (
+    <a className={cx(s.button, s[variant])} href={href}>
+      <Icon name={icon} aria-hidden="true" />
+      {children}
+    </a>
+  );
+}
+
+const getButtonStyles = (theme: GrafanaTheme2) => ({
+  button: css({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: theme.spacing(1),
+    minHeight: theme.spacing(theme.components.height.md),
+    padding: theme.spacing(0.5, 2),
+    borderRadius: theme.shape.radius.default,
+    fontWeight: theme.typography.fontWeightMedium,
+    '&:focus-visible': { outline: `2px solid ${theme.colors.primary.main}`, outlineOffset: '2px' },
+  }),
+  primary: css({
+    background: theme.colors.primary.main,
+    color: theme.colors.primary.contrastText,
+    '&:hover': { background: theme.colors.primary.shade, color: theme.colors.primary.contrastText },
+  }),
+  secondary: css({
+    background: theme.colors.secondary.main,
+    color: theme.colors.secondary.contrastText,
+    '&:hover': { background: theme.colors.secondary.shade, color: theme.colors.secondary.contrastText },
+  }),
+});
 
 /** Plain text, but for `code` and **bold**. */
 export function Words({ children }: { children: string }) {

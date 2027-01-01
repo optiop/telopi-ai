@@ -314,6 +314,20 @@ describe('one alert', () => {
     );
   });
 
+  it('keeps every character of a name in both links, and the time after a long one', async () => {
+    const service = 'a&b #1+2 %26';
+    backend([alert({ name: 'CPU & memory'.padEnd(250, 'x'), labels: { service } })]);
+    await show(`/${KEY}`);
+    const query = (name: RegExp) =>
+      new URL(screen.getByRole('link', { name }).getAttribute('href')!, 'http://x').searchParams;
+    expect(query(/on the dashboard/).get('var-service')).toBe(service);
+    expect(query(/on the dashboard/).get('to')).toBe('now');
+    const q = query(/^Ask Telopi AI/).get('q')!;
+    expect(q).toContain('"CPU & memory');
+    expect(q).toContain(`for ${service}? It started on 23 December, 10:09 UTC.`);
+    expect(q.length).toBeLessThanOrEqual(300);
+  });
+
   it('offers no service where the alert is about a website', async () => {
     backend([alert({ labels: { site: 'shop.example.com' } })]);
     await show(`/${KEY}`);
